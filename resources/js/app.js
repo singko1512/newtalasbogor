@@ -10,6 +10,8 @@ import {
     ChevronRight,
     ClipboardCheck,
     Clock,
+    Eye,
+    EyeOff,
     FileText,
     Globe,
     House,
@@ -21,6 +23,7 @@ import {
     MapPin,
     Menu,
     Phone,
+    RefreshCw,
     Search,
     Server,
     Shield,
@@ -43,6 +46,8 @@ const LUCIDE_ICONS = {
     ChevronRight,
     ClipboardCheck,
     Clock,
+    Eye,
+    EyeOff,
     FileText,
     Globe,
     House,
@@ -54,6 +59,7 @@ const LUCIDE_ICONS = {
     MapPin,
     Menu,
     Phone,
+    RefreshCw,
     Search,
     Server,
     Shield,
@@ -2106,6 +2112,10 @@ function initModals(closeMobileNav) {
             }
         }
     });
+
+    if (portalModal.getAttribute('data-portal-auto-open') === 'true') {
+        requestAnimationFrame(() => openModal(portalModal));
+    }
 }
 
 function initPortalRoleTabs() {
@@ -2211,6 +2221,10 @@ function initPortalRoleTabs() {
         activeKey = roleKey;
         transitionToken += 1;
         const currentToken = transitionToken;
+
+        portalModal.dispatchEvent(new CustomEvent('talas:portal-role-changed', {
+            detail: { roleKey },
+        }));
 
         roleTabs.forEach((tab) => {
             const isSelected = tab.getAttribute('data-portal-role') === roleKey;
@@ -2358,6 +2372,197 @@ function initPortalRoleTabs() {
     });
 }
 
+function initPortalLoginForm() {
+    const portalModal = document.querySelector('[data-modal="portal"]');
+    const payloadNode = document.getElementById('talas-login-options-json');
+    if (!portalModal || !payloadNode) {
+        return;
+    }
+
+    let loginOptions = {};
+    try {
+        loginOptions = JSON.parse(payloadNode.textContent || '{}');
+    } catch {
+        return;
+    }
+
+    const form = portalModal.querySelector('[data-portal-login-form]');
+    const roleInput = portalModal.querySelector('[data-portal-login-role-input]');
+    const headingEl = portalModal.querySelector('[data-portal-form-heading]');
+    const badgeEl = portalModal.querySelector('[data-portal-role-badge]');
+    const instansiLabelEl = portalModal.querySelector('[data-portal-instansi-label]');
+    const instansiCountEl = portalModal.querySelector('[data-portal-instansi-count]');
+    const filterInput = portalModal.querySelector('[data-portal-instansi-filter]');
+    const selectEl = portalModal.querySelector('[data-portal-instansi-select]');
+    const passwordInput = portalModal.querySelector('[data-portal-password-input]');
+    const passwordToggle = portalModal.querySelector('[data-portal-password-toggle]');
+    const captchaInput = portalModal.querySelector('[data-portal-captcha-input]');
+    const captchaImg = portalModal.querySelector('[data-portal-captcha-img]');
+    const captchaReload = portalModal.querySelector('[data-portal-captcha-reload]');
+    const errorBox = portalModal.querySelector('[data-portal-error-box]');
+
+    if (!form || !roleInput || !selectEl) {
+        return;
+    }
+
+    const roleMeta = {
+        skpd: { heading: 'Login SKPD / OPD', badge: 'SKPD', label: 'Instansi SKPD / OPD' },
+        kec: { heading: 'Login Kecamatan', badge: 'KEC', label: 'Wilayah Kecamatan' },
+        desa: { heading: 'Login Desa (desa.id)', badge: 'DESA', label: 'Pemerintah Desa' },
+        admin: { heading: 'Login Admin Diskominfo', badge: 'ADMIN', label: 'Bidang Pengelola' },
+    };
+
+    let currentRole = portalModal.getAttribute('data-portal-initial-role') || roleInput.value || 'skpd';
+    if (!Object.prototype.hasOwnProperty.call(loginOptions, currentRole)) {
+        currentRole = 'skpd';
+    }
+
+    const showError = (message) => {
+        if (!errorBox) {
+            return;
+        }
+        if (!message) {
+            errorBox.textContent = '';
+            errorBox.classList.add('hidden');
+            return;
+        }
+        errorBox.textContent = message;
+        errorBox.classList.remove('hidden');
+    };
+
+    const renderOptions = (roleKey, queryText = '', preferredValue = '') => {
+        const config = loginOptions[roleKey] || { placeholder: '--- PILIH ---', options: [] };
+        const allOptions = Array.isArray(config.options) ? config.options : [];
+        const needle = queryText.trim().toLowerCase();
+        const filtered = needle
+            ? allOptions.filter((opt) =>
+                String(opt.label || '').toLowerCase().includes(needle)
+                || String(opt.value || '').toLowerCase().includes(needle),
+            )
+            : allOptions;
+
+        const targetValue = preferredValue || selectEl.value || '0';
+        selectEl.textContent = '';
+
+        const placeholderOpt = document.createElement('option');
+        placeholderOpt.value = '0';
+        placeholderOpt.textContent = config.placeholder || '--- PILIH ---';
+        selectEl.appendChild(placeholderOpt);
+
+        let foundMatch = false;
+        filtered.forEach((opt) => {
+            const optionEl = document.createElement('option');
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.label;
+            if (opt.value === targetValue) {
+                optionEl.selected = true;
+                foundMatch = true;
+            }
+            selectEl.appendChild(optionEl);
+        });
+
+        if (!foundMatch) {
+            placeholderOpt.selected = true;
+        }
+
+        if (instansiCountEl) {
+            instansiCountEl.textContent = needle
+                ? `${filtered.length} dari ${allOptions.length} pilihan`
+                : `${allOptions.length} pilihan`;
+        }
+    };
+
+    const syncRoleForm = (roleKey, { clearFilter = false, preferredValue = '' } = {}) => {
+        if (!Object.prototype.hasOwnProperty.call(loginOptions, roleKey)) {
+            return;
+        }
+        currentRole = roleKey;
+        roleInput.value = roleKey;
+
+        const meta = roleMeta[roleKey] || roleMeta.skpd;
+        if (headingEl) {
+            headingEl.textContent = meta.heading;
+        }
+        if (badgeEl) {
+            badgeEl.textContent = meta.badge;
+        }
+        if (instansiLabelEl) {
+            instansiLabelEl.textContent = meta.label;
+        }
+
+        if (clearFilter && filterInput) {
+            filterInput.value = '';
+        }
+
+        const filterVal = filterInput ? filterInput.value : '';
+        renderOptions(roleKey, filterVal, preferredValue);
+    };
+
+    syncRoleForm(currentRole, {
+        clearFilter: false,
+        preferredValue: portalModal.getAttribute('data-portal-initial-instansi') || '',
+    });
+
+    portalModal.addEventListener('talas:portal-role-changed', (event) => {
+        const nextRole = event?.detail?.roleKey;
+        if (typeof nextRole === 'string' && nextRole.length > 0) {
+            showError('');
+            syncRoleForm(nextRole, { clearFilter: true, preferredValue: '0' });
+        }
+    });
+
+    if (filterInput) {
+        filterInput.addEventListener('input', () => {
+            renderOptions(currentRole, filterInput.value, selectEl.value);
+        });
+    }
+
+    if (passwordToggle && passwordInput) {
+        const showIcon = passwordToggle.querySelector('[data-eye-show]');
+        const hideIcon = passwordToggle.querySelector('[data-eye-hide]');
+        passwordToggle.addEventListener('click', () => {
+            const reveal = passwordInput.type === 'password';
+            passwordInput.type = reveal ? 'text' : 'password';
+            passwordToggle.setAttribute('aria-pressed', String(reveal));
+            showIcon?.classList.toggle('hidden', reveal);
+            hideIcon?.classList.toggle('hidden', !reveal);
+        });
+    }
+
+    if (captchaReload && captchaImg) {
+        const baseCaptchaUrl = captchaImg.getAttribute('data-captcha-src') || captchaImg.src.split('?')[0];
+        captchaReload.addEventListener('click', () => {
+            captchaImg.src = `${baseCaptchaUrl}?t=${Date.now()}`;
+            if (captchaInput) {
+                captchaInput.value = '';
+                captchaInput.focus();
+            }
+        });
+    }
+
+    form.addEventListener('submit', (event) => {
+        if (!selectEl.value || selectEl.value === '0') {
+            event.preventDefault();
+            showError('Silakan pilih instansi atau unit pengelola terlebih dahulu.');
+            selectEl.focus();
+            return;
+        }
+        if (passwordInput && passwordInput.value.trim() === '') {
+            event.preventDefault();
+            showError('Password wajib diisi.');
+            passwordInput.focus();
+            return;
+        }
+        if (captchaInput && captchaInput.value.trim() === '') {
+            event.preventDefault();
+            showError('Kode captcha wajib diisi.');
+            captchaInput.focus();
+            return;
+        }
+        showError('');
+    });
+}
+
 const init = () => {
     hydrateIcons();
     const closeMobileNav = initMobileNav();
@@ -2373,6 +2578,7 @@ const init = () => {
     initServiceFilters(smoothScrollTo);
     initModals(closeMobileNav);
     initPortalRoleTabs();
+    initPortalLoginForm();
     initMotionEntrance();
 };
 

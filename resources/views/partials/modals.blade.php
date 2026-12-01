@@ -148,9 +148,23 @@
     </div>
 </div>
 
-{{-- Modal Panduan Akses Masuk Portal Operator / Admin --}}
+{{-- Modal Panduan Akses & Login Portal Operator / Admin --}}
+@php
+    $loginOptionsData = $portalLoginOptions ?? config('talas_login', []);
+    $portalLoginErrors = $errors->getBag('portalLogin');
+    $shouldAutoOpenPortal = (bool) session('portal_open', false) || $portalLoginErrors->any() || session()->has('portal_status');
+    $initialPortalRole = (string) old('role', session('portal_role', 'skpd'));
+    if (! array_key_exists($initialPortalRole, $loginOptionsData)) {
+        $initialPortalRole = 'skpd';
+    }
+    $initialRoleConfig = $loginOptionsData[$initialPortalRole] ?? ['placeholder' => '--- PILIH ---', 'options' => []];
+    $initialSelectedInstansi = (string) old('instansi', '');
+@endphp
 <div id="modal-akses-portal"
      data-modal="portal"
+     data-portal-auto-open="{{ $shouldAutoOpenPortal ? 'true' : 'false' }}"
+     data-portal-initial-role="{{ $initialPortalRole }}"
+     data-portal-initial-instansi="{{ $initialSelectedInstansi }}"
      role="dialog"
      aria-modal="true"
      aria-labelledby="modal-portal-judul"
@@ -160,7 +174,7 @@
     <div data-modal-backdrop class="fixed inset-0" aria-hidden="true"></div>
     <div data-modal-panel
          tabindex="-1"
-         class="relative z-10 flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#d6ded7] border-t-4 border-t-[#1b4332] bg-white shadow-[0_28px_70px_-28px_rgba(0,0,0,0.5)]">
+         class="relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[#d6ded7] border-t-4 border-t-[#1b4332] bg-white shadow-[0_28px_70px_-28px_rgba(0,0,0,0.5)]">
         <div class="flex shrink-0 items-center justify-between gap-3 border-b border-[#d6ded7] bg-[#f8faf8] px-4 py-3 sm:px-7 sm:py-3.5">
             <div class="flex min-w-0 items-center gap-3">
                 <img src="{{ asset('images/logo-pemkab-bogor.png') }}"
@@ -188,91 +202,235 @@
                     Masuk portal operator
                 </h2>
                 <p id="modal-portal-deskripsi" class="mt-1 max-w-2xl text-sm leading-relaxed text-[#3f5249]">
-                    Pilih instansi Anda untuk memeriksa cakupan layanan sebelum melanjutkan ke autentikasi resmi.
+                    Pilih peran dan instansi Anda untuk masuk ke portal atau memeriksa cakupan layanan resmi.
                 </p>
             </div>
 
             <div data-glide-portal-roles
-                 class="relative mt-4 grid grid-cols-2 overflow-hidden rounded-lg border border-[#d6ded7] bg-white"
+                 class="relative mt-4 grid grid-cols-2 overflow-hidden rounded-lg border border-[#d6ded7] bg-white sm:grid-cols-4"
                  role="tablist"
                  aria-label="Pilih peran operator portal">
                 @foreach ($portalRoles as $role)
                     @php
                         $roleKey = $role['key'] ?? 'role-' . $loop->index;
-                        $cellBorder = ($loop->odd ? 'border-r border-[#e5ebe6] ' : '') . ($loop->index < 2 ? 'border-b border-[#e5ebe6] ' : '');
+                        $isSelectedRole = $roleKey === $initialPortalRole;
+                        $cellBorder = ($loop->odd ? 'border-r border-[#e5ebe6] ' : 'sm:border-r sm:border-[#e5ebe6] ')
+                            . ($loop->index < 2 ? 'border-b border-[#e5ebe6] sm:border-b-0 ' : '')
+                            . ($loop->last ? 'sm:border-r-0 ' : '');
                     @endphp
                     <button type="button"
                             id="portal-tab-{{ $roleKey }}"
                             role="tab"
-                            aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                            aria-selected="{{ $isSelectedRole ? 'true' : 'false' }}"
                             aria-controls="portal-panel-{{ $roleKey }}"
-                            tabindex="{{ $loop->first ? '0' : '-1' }}"
+                            tabindex="{{ $isSelectedRole ? '0' : '-1' }}"
                             data-portal-role="{{ $roleKey }}"
-                            class="talas-transition {{ $cellBorder }}relative z-10 flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left text-xs font-bold sm:px-4 sm:text-sm {{ $loop->first ? 'bg-[#edf2ed] text-[#10231b] shadow-[inset_3px_0_0_#784f14]' : 'bg-white text-[#3f5249] hover:bg-[#f6f5f0]/70 hover:text-[#10231b]' }}">
+                            class="talas-transition {{ $cellBorder }}relative z-10 flex min-h-[48px] w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-xs font-bold sm:px-3.5 sm:text-sm {{ $isSelectedRole ? 'bg-[#edf2ed] text-[#10231b] shadow-[inset_3px_0_0_#784f14]' : 'bg-white text-[#3f5249] hover:bg-[#f6f5f0]/70 hover:text-[#10231b]' }}">
                         <i data-lucide="{{ $role['ikon'] ?? 'users' }}" class="h-4 w-4 shrink-0 text-[#784f14] sm:h-[18px] sm:w-[18px]" aria-hidden="true"></i>
-                        <span>{{ $role['tab_label'] ?? $role['peran'] }}</span>
+                        <span class="truncate">{{ $role['tab_label'] ?? $role['peran'] }}</span>
                     </button>
                 @endforeach
             </div>
 
-            <div class="relative mt-4 sm:mt-5" data-portal-role-stage>
-                @foreach ($portalRoles as $role)
-                    @php
-                        $roleKey = $role['key'] ?? 'role-' . $loop->index;
-                    @endphp
-                    <section id="portal-panel-{{ $roleKey }}"
-                             role="tabpanel"
-                             aria-labelledby="portal-tab-{{ $roleKey }}"
-                             tabindex="0"
-                             data-portal-role-panel="{{ $roleKey }}"
-                             {{ $loop->first ? '' : 'hidden' }}>
-                        <h3 class="font-display text-lg font-bold tracking-tight text-[#10231b] sm:text-xl">
-                            Layanan untuk {{ $role['tab_label'] ?? $role['peran'] }}
-                        </h3>
-                        <p class="mt-1.5 text-sm leading-relaxed text-[#3f5249]">{{ $role['pengguna'] ?? $role['keterangan'] }}</p>
+            <div class="mt-5 grid gap-6 lg:grid-cols-12 lg:items-start">
+                {{-- Kolom Kiri: Cakupan Layanan Peran --}}
+                <div class="relative lg:col-span-6" data-portal-role-stage>
+                    @foreach ($portalRoles as $role)
+                        @php
+                            $roleKey = $role['key'] ?? 'role-' . $loop->index;
+                            $isSelectedRole = $roleKey === $initialPortalRole;
+                        @endphp
+                        <section id="portal-panel-{{ $roleKey }}"
+                                 role="tabpanel"
+                                 aria-labelledby="portal-tab-{{ $roleKey }}"
+                                 tabindex="0"
+                                 data-portal-role-panel="{{ $roleKey }}"
+                                 {{ $isSelectedRole ? '' : 'hidden' }}>
+                            <h3 class="font-display text-lg font-bold tracking-tight text-[#10231b] sm:text-xl">
+                                Layanan untuk {{ $role['tab_label'] ?? $role['peran'] }}
+                            </h3>
+                            <p class="mt-1.5 text-sm leading-relaxed text-[#3f5249]">{{ $role['pengguna'] ?? $role['keterangan'] }}</p>
 
-                        @if (! empty($role['unit_bidang']))
-                            <div class="mt-3 flex flex-wrap items-center gap-1.5">
-                                <span class="text-xs font-bold text-[#784f14]">Unit pengelola:</span>
-                                @foreach ($role['unit_bidang'] as $unit)
-                                    <span class="rounded border border-[#d6ded7] bg-[#f6f5f0] px-2.5 py-0.5 text-xs font-semibold text-[#10231b]">{{ $unit }}</span>
+                            @if (! empty($role['unit_bidang']))
+                                <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs font-bold text-[#784f14]">Unit pengelola:</span>
+                                    @foreach ($role['unit_bidang'] as $unit)
+                                        <span class="rounded border border-[#d6ded7] bg-[#f6f5f0] px-2.5 py-0.5 text-xs font-semibold text-[#10231b]">{{ $unit }}</span>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            <h4 class="mt-4 text-xs font-bold text-[#784f14]">Cakupan layanan</h4>
+                            <ul class="mt-2 grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-1">
+                                @foreach ($role['layanan'] ?? [] as $layanan)
+                                    <li class="flex gap-2.5 text-sm leading-snug text-[#10231b]">
+                                        <span class="mt-[0.55rem] h-1 w-1 shrink-0 bg-[#784f14]" aria-hidden="true"></span>
+                                        <span>{{ $layanan }}</span>
+                                    </li>
                                 @endforeach
-                            </div>
-                        @endif
+                            </ul>
 
-                        <h4 class="mt-4 text-xs font-bold text-[#784f14]">Cakupan layanan</h4>
-                        <ul class="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                            @foreach ($role['layanan'] ?? [] as $layanan)
-                                <li class="flex gap-2.5 text-sm leading-snug text-[#10231b]">
-                                    <span class="mt-[0.55rem] h-1 w-1 shrink-0 bg-[#784f14]" aria-hidden="true"></span>
-                                    <span>{{ $layanan }}</span>
-                                </li>
-                            @endforeach
-                        </ul>
-
-                        <p class="mt-4 border-t border-[#d6ded7] pt-3 text-xs leading-relaxed text-[#3f5249]">
-                            <strong class="font-bold text-[#10231b]">Rujukan:</strong> {{ $role['rujukan'] ?? '' }}
-                        </p>
-
-                        @if (! empty($role['alt_login_url']))
-                            <p class="mt-1.5 text-xs">
-                                <a href="{{ $role['alt_login_url'] }}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   class="inline-flex items-center font-semibold text-[#1b4332] hover:underline">
-                                    {{ $role['alt_login_label'] ?? 'Login Admin' }}
-                                </a>
+                            <p class="mt-4 border-t border-[#d6ded7] pt-3 text-xs leading-relaxed text-[#3f5249]">
+                                <strong class="font-bold text-[#10231b]">Rujukan:</strong> {{ $role['rujukan'] ?? '' }}
                             </p>
-                        @endif
-                    </section>
-                @endforeach
+
+                            @if (! empty($role['alt_login_url']))
+                                <p class="mt-1.5 text-xs">
+                                    <a href="{{ $role['alt_login_url'] }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="inline-flex items-center font-semibold text-[#1b4332] hover:underline">
+                                        {{ $role['alt_login_label'] ?? 'Login Admin' }}
+                                    </a>
+                                </p>
+                            @endif
+                        </section>
+                    @endforeach
+                </div>
+
+                {{-- Kolom Kanan: Form Autentikasi Portal (SKPD / KEC / DESA / ADMIN + Password + Captcha) --}}
+                <div class="rounded-xl border border-[#d6ded7] bg-[#f8faf8] p-4 sm:p-5 lg:col-span-6">
+                    <div class="flex items-center justify-between gap-2 border-b border-[#e5ebe6] pb-3">
+                        <div>
+                            <p class="text-[11px] font-bold tracking-wide text-[#784f14] uppercase">Autentikasi Akun</p>
+                            <h3 data-portal-form-heading class="font-display text-base font-bold text-[#10231b]">
+                                Login Portal
+                            </h3>
+                        </div>
+                        <span data-portal-role-badge class="rounded-md border border-[#cfd9d2] bg-white px-2.5 py-1 text-[11px] font-bold uppercase text-[#1b4332]">
+                            {{ strtoupper($initialPortalRole) }}
+                        </span>
+                    </div>
+
+                    @if (session('portal_status'))
+                        <div role="status" class="mt-3 rounded-lg border border-[#1b4332]/30 bg-[#edf2ed] px-3.5 py-2.5 text-xs font-medium text-[#10231b]">
+                            {{ session('portal_status') }}
+                        </div>
+                    @endif
+
+                    @if ($portalLoginErrors->any())
+                        <div data-portal-error-box role="alert" class="mt-3 rounded-lg border border-[#b45309]/40 bg-[#fffbeb] px-3.5 py-2.5 text-xs leading-relaxed text-[#78350f]">
+                            {{ $portalLoginErrors->first() }}
+                        </div>
+                    @else
+                        <div data-portal-error-box role="alert" class="mt-3 hidden rounded-lg border border-[#b45309]/40 bg-[#fffbeb] px-3.5 py-2.5 text-xs leading-relaxed text-[#78350f]"></div>
+                    @endif
+
+                    <form action="{{ route('portal.login') }}"
+                          method="POST"
+                          data-portal-login-form
+                          class="mt-3.5 space-y-3.5">
+                        @csrf
+                        <input type="hidden" name="role" value="{{ $initialPortalRole }}" data-portal-login-role-input>
+
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="portal-login-instansi"
+                                       data-portal-instansi-label
+                                       class="block text-xs font-semibold text-[#10231b]">
+                                    Instansi / Unit Pengelola
+                                </label>
+                                <span data-portal-instansi-count class="text-[11px] tabular-nums text-[#3f5249]">
+                                    {{ count($initialRoleConfig['options'] ?? []) }} pilihan
+                                </span>
+                            </div>
+
+                            <div class="relative mt-1.5">
+                                <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#3f5249]" aria-hidden="true"></i>
+                                <input type="search"
+                                       id="portal-login-filter"
+                                       data-portal-instansi-filter
+                                       placeholder="Cari nama instansi atau desa..."
+                                       autocomplete="off"
+                                       class="min-h-[38px] w-full rounded-t-lg border border-b-0 border-[#cfd9d2] bg-white pr-3 pl-8 text-xs text-[#10231b] placeholder:text-[#6b7d73] focus:border-[#1b4332] focus:outline-none">
+                            </div>
+
+                            <select id="portal-login-instansi"
+                                    name="instansi"
+                                    data-portal-instansi-select
+                                    required
+                                    class="min-h-[44px] w-full rounded-b-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm font-medium text-[#10231b] focus:border-[#1b4332] focus:outline-2 focus:outline-offset-0 focus:outline-[#1b4332]">
+                                <option value="0">{{ $initialRoleConfig['placeholder'] ?? '--- PILIH ---' }}</option>
+                                @foreach ($initialRoleConfig['options'] ?? [] as $option)
+                                    <option value="{{ $option['value'] }}" {{ $initialSelectedInstansi === $option['value'] ? 'selected' : '' }}>
+                                        {{ $option['label'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="portal-login-password" class="block text-xs font-semibold text-[#10231b]">
+                                Password
+                            </label>
+                            <div class="relative mt-1.5">
+                                <input type="password"
+                                       id="portal-login-password"
+                                       name="password"
+                                       data-portal-password-input
+                                       placeholder="Password"
+                                       autocomplete="current-password"
+                                       required
+                                       class="min-h-[44px] w-full rounded-lg border border-[#cfd9d2] bg-white pr-11 pl-3 text-sm text-[#10231b] placeholder:text-[#6b7d73] focus:border-[#1b4332] focus:outline-2 focus:outline-offset-0 focus:outline-[#1b4332]">
+                                <button type="button"
+                                        data-portal-password-toggle
+                                        aria-label="Tampilkan atau sembunyikan kata sandi"
+                                        aria-pressed="false"
+                                        class="talas-transition absolute top-1/2 right-1 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#3f5249] hover:bg-[#edf2ed] hover:text-[#10231b]">
+                                    <i data-lucide="eye" data-eye-show class="h-4 w-4 shrink-0" aria-hidden="true"></i>
+                                    <i data-lucide="eye-off" data-eye-hide class="hidden h-4 w-4 shrink-0" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="portal-login-captcha" class="block text-xs font-semibold text-[#10231b]">
+                                Captcha
+                            </label>
+                            <input type="text"
+                                   id="portal-login-captcha"
+                                   name="captcha"
+                                   data-portal-captcha-input
+                                   placeholder="Captcha"
+                                   inputmode="numeric"
+                                   maxlength="6"
+                                   autocomplete="off"
+                                   required
+                                   class="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#cfd9d2] bg-white px-3 text-sm text-[#10231b] placeholder:text-[#6b7d73] focus:border-[#1b4332] focus:outline-2 focus:outline-offset-0 focus:outline-[#1b4332]">
+
+                            <div class="mt-2.5 flex flex-wrap items-center gap-3">
+                                <span class="text-xs font-semibold text-[#3f5249]">Captcha</span>
+                                <img src="{{ route('portal.captcha') }}"
+                                     data-portal-captcha-img
+                                     data-captcha-src="{{ route('portal.captcha') }}"
+                                     alt="Kode Captcha"
+                                     width="112"
+                                     height="38"
+                                     class="h-[38px] w-[112px] shrink-0 rounded border border-[#cfd9d2] bg-[#0f4c9a] object-cover select-none">
+                                <button type="button"
+                                        data-portal-captcha-reload
+                                        class="talas-transition inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border border-[#d6ded7] bg-white px-3 text-xs font-semibold text-[#1b4332] hover:border-[#1b4332] hover:bg-[#edf2ed]">
+                                    <i data-lucide="refresh-cw" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                    <span>Reload</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit"
+                                class="talas-transition inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-b-2 border-[#0b2017] bg-[#1b4332] px-5 text-sm font-bold text-white hover:bg-[#143325] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332] active:translate-y-px">
+                            <i data-lucide="log-in" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
+                            <span>Login</span>
+                        </button>
+                    </form>
+                </div>
             </div>
 
             <div class="mt-4 flex gap-2.5 border-t border-[#d6ded7] pt-3.5 sm:mt-5 sm:pt-4">
                 <i data-lucide="lock" class="mt-0.5 h-4 w-4 shrink-0 text-[#926018]" aria-hidden="true"></i>
                 <p class="text-xs leading-relaxed text-[#3f5249] sm:text-[13px]">
-                    <strong class="font-bold text-[#10231b]">Login di talas.bogorkab.go.id.</strong>
-                    Gunakan akun instansi Anda atau laman khusus Admin Diskominfo. Situs autentikasi resmi akan terbuka di tab baru.
+                    <strong class="font-bold text-[#10231b]">Portal Resmi TALAS BOGOR.</strong>
+                    Anda juga dapat mengakses laman autentikasi produksi di
+                    <a href="{{ $meta['login_url'] }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#1b4332] underline hover:text-[#10231b]">talas.bogorkab.go.id</a>.
                 </p>
             </div>
         </div>
@@ -288,16 +446,16 @@
                rel="noopener noreferrer"
                class="talas-transition inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#d6ded7] bg-white px-4 text-sm font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#f6f5f0]">
                 <i data-lucide="shield" class="h-4 w-4 shrink-0 text-[#926018]" aria-hidden="true"></i>
-                <span>Login Admin</span>
+                <span>Login Admin Resmi</span>
             </a>
             <a href="{{ $meta['login_url'] }}"
                target="_blank"
                rel="noopener noreferrer"
-               class="talas-transition col-span-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border-b-2 border-[#0b2017] bg-[#1b4332] px-5 text-sm font-bold text-white hover:bg-[#143325] active:translate-y-px">
-                <i data-lucide="log-in" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
-                <span class="sm:hidden">Masuk ke TALAS</span>
-                <span class="hidden sm:inline">Masuk dengan akun instansi</span>
+               class="talas-transition col-span-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#1b4332]/30 bg-[#edf2ed] px-5 text-sm font-bold text-[#1b4332] hover:border-[#1b4332] hover:bg-[#e1ebe2]">
+                <i data-lucide="globe" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
+                <span>Buka Portal Resmi TALAS</span>
             </a>
         </div>
     </div>
 </div>
+<script id="talas-login-options-json" type="application/json">@json($loginOptionsData)</script>

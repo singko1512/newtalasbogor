@@ -105,6 +105,7 @@ class BerandaController extends Controller
             'smartCity' => $talas['smart_city'],
             'ekosistem' => $talas['ekosistem'],
             'portalRoles' => $talas['portal_roles'] ?? [],
+            'portalLoginOptions' => config('talas_login', []),
             'activeTab' => $activeTab,
             'activeWebCategory' => $activeWebCategory,
             'searchQuery' => $searchQuery,
