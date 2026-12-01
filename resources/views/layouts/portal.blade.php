@@ -1,0 +1,260 @@
+@php
+    $user = auth()->user()?->loadMissing(['role', 'department']);
+    $isStaff = $user?->isStaff() ?? false;
+    $isSupervisor = $user?->isSupervisor() ?? false;
+    $unreadCount = $user ? $user->unreadAppNotifications()->count() : 0;
+    $dropdownNotifications = $user ? $user->appNotifications()->orderByDesc('created_at')->limit(5)->get() : collect();
+    $incomingOpenCount = $isStaff ? \App\Models\Ticket::query()->where('status', \App\Models\Ticket::STATUS_OPEN)->count() : 0;
+    $pendingUsersCount = $isStaff ? \App\Models\User::query()->where('account_status', \App\Models\User::STATUS_PENDING)->count() : 0;
+@endphp
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Dashboard') — Talas Bogor</title>
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-pemkab-bogor.png') }}">
+    @vite(['resources/css/app.css'])
+    <script src="{{ asset('js/portal.js') }}" defer></script>
+</head>
+<body class="min-h-screen bg-[#f6f5f0] text-[#10231b] antialiased selection:bg-[#1b4332] selection:text-white">
+    <div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-[#081710]/60 backdrop-blur-xs lg:hidden"></div>
+
+    <!-- Institutional Bogor Forest Sidebar (Selaras dengan Tema TALAS BOGOR) -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-[#1b4332]/40 bg-[#0b2017] text-white transition-transform duration-200 lg:translate-x-0">
+        <!-- Brand Lockup -->
+        <a href="{{ route('beranda') }}" class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-4 group">
+            <img src="{{ asset('images/logo-pemkab-bogor.png') }}"
+                 alt="Logo Pemkab Bogor"
+                 width="34"
+                 height="38"
+                 class="h-9 w-auto shrink-0 object-contain">
+            <div class="min-w-0">
+                <p class="font-display truncate text-sm font-bold tracking-tight text-white group-hover:text-[#d49b35] transition">TALAS BOGOR</p>
+                <p class="truncate text-[11px] text-[#a3b8ad]">Portal Layanan &amp; Tiket</p>
+            </div>
+        </a>
+
+        <!-- Portal Context Strip -->
+        <div class="mx-3 mt-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2">
+            <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-white">
+                    <span class="h-2 w-2 rounded-full {{ $isStaff ? 'bg-[#d49b35]' : 'bg-emerald-400' }}"></span>
+                    {{ $isSupervisor ? 'Admin / Koordinator' : ($isStaff ? 'Admin Bidang Diskominfo' : 'Operator Instansi') }}
+                </span>
+                <span class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#d49b35]">
+                    {{ $user?->department?->code ?? 'DISKOMINFO' }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+            @if ($isStaff)
+                <p class="px-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Antrean &amp; Penanganan</p>
+                <x-nav-item :href="route('staff.dashboard')" :active="request()->routeIs('staff.dashboard')" label="Ringkasan Portal">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.tickets.incoming')" :active="request()->routeIs('staff.tickets.incoming')" label="Permohonan Masuk" :badge="$incomingOpenCount">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.tickets.index')" :active="request()->routeIs('staff.tickets.index') || request()->routeIs('staff.tickets.show')" label="Semua Tiket">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.tickets.my')" :active="request()->routeIs('staff.tickets.my')" label="Tugas Bidang Saya">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.assignments.index')" :active="request()->routeIs('staff.assignments.*')" label="Penugasan Teknisi">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772" /></svg>
+                </x-nav-item>
+
+                <p class="px-3 pt-4 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Administrasi &amp; Laporan</p>
+                <x-nav-item :href="route('staff.categories.index')" :active="request()->routeIs('staff.categories.*')" label="Katalog Layanan">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.employees.index')" :active="request()->routeIs('staff.employees.*')" label="Akun Instansi &amp; Admin" :badge="$pendingUsersCount">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.reports.index')" :active="request()->routeIs('staff.reports.*')" label="Laporan &amp; Ekspor">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>
+                </x-nav-item>
+                @if ($isSupervisor)
+                    <x-nav-item :href="route('staff.settings.index')" :active="request()->routeIs('staff.settings.*')" label="Pengaturan SLA &amp; FAQ">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 0 1 1.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 0 1-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.398.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 0 1-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.506-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 0 1 .12-1.45l.773-.773a1.125 1.125 0 0 1 1.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
+                    </x-nav-item>
+                @endif
+                <p class="px-3 pt-4 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Akun</p>
+                <x-nav-item :href="route('staff.notifications.index')" :active="request()->routeIs('staff.notifications.*')" label="Notifikasi" :badge="$unreadCount">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('staff.profile.show')" :active="request()->routeIs('staff.profile.*')" label="Profil Admin">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
+                </x-nav-item>
+            @else
+                <p class="px-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Portal Operator</p>
+                <x-nav-item :href="route('pegawai.dashboard')" :active="request()->routeIs('pegawai.dashboard')" label="Dashboard Tiket">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('pegawai.tickets.create')" :active="request()->routeIs('pegawai.tickets.create')" label="Ajukan Layanan / Tiket">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('pegawai.tickets.index')" :active="request()->routeIs('pegawai.tickets.index') || request()->routeIs('pegawai.tickets.show')" label="Daftar Tiket Instansi">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" /></svg>
+                </x-nav-item>
+
+                <p class="px-3 pt-4 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Panduan &amp; Akun</p>
+                <x-nav-item :href="route('pegawai.notifications.index')" :active="request()->routeIs('pegawai.notifications.*')" label="Notifikasi" :badge="$unreadCount">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('pegawai.faq.index')" :active="request()->routeIs('pegawai.faq.*')" label="Syarat &amp; Panduan SOP">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" /></svg>
+                </x-nav-item>
+                <x-nav-item :href="route('pegawai.profile.show')" :active="request()->routeIs('pegawai.profile.*')" label="Profil Operator">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
+                </x-nav-item>
+            @endif
+        </nav>
+
+        <!-- Bottom User Card & Logout -->
+        <div class="border-t border-white/10 bg-[#081710] p-3.5 space-y-2.5">
+            <div class="flex items-center gap-2.5">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1b4332] text-xs font-bold text-white ring-1 ring-white/20">
+                    {{ $user?->initials() }}
+                </div>
+                <div class="min-w-0">
+                    <p class="truncate text-xs font-bold text-white">{{ $user?->name }}</p>
+                    <p class="truncate text-[10.5px] text-[#a3b8ad]">{{ $user?->department?->name ?? 'Pemkab Bogor' }}</p>
+                </div>
+            </div>
+            <form method="POST" action="{{ route($isStaff ? 'staff.logout' : 'pegawai.logout') }}">
+                @csrf
+                <button type="submit" class="talas-transition flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-[#d6ded7] hover:bg-white/20 hover:text-white cursor-pointer">
+                    <svg class="h-3.5 w-3.5 text-[#d49b35]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                    </svg>
+                    <span>Keluar Sesi</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex min-h-screen flex-col lg:pl-64">
+        <!-- Elevated Top Header -->
+        <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#d6ded7] bg-white/95 backdrop-blur-sm px-4 sm:px-6 shadow-[0_1px_2px_rgba(16,35,27,0.04)]">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" data-sidebar-toggle class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d6ded7] bg-white text-[#3f5249] hover:bg-[#edf2ed] lg:hidden cursor-pointer" aria-label="Buka menu">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                    </svg>
+                </button>
+                <div class="min-w-0">
+                    <h1 class="font-display truncate text-sm font-bold text-[#10231b] sm:text-base">@yield('header', 'Dashboard')</h1>
+                    @hasSection('subheader')
+                        <p class="hidden truncate text-xs text-[#3f5249] sm:block">@yield('subheader')</p>
+                    @else
+                        <p class="hidden truncate text-[11px] font-medium text-[#3f5249] sm:block">{{ now()->translatedFormat('l, d F Y') }} &middot; {{ $isStaff ? 'Diskominfo Kabupaten Bogor' : ($user?->department?->name ?? 'Operator Instansi') }}</p>
+                    @endif
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <a href="{{ route('beranda') }}" class="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-[#d6ded7] bg-[#f8faf8] px-3 py-1.5 text-xs font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b] transition">
+                    <span>Beranda TALAS</span>
+                </a>
+
+                @if (! $isStaff)
+                    <a href="{{ route('pegawai.tickets.create') }}" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border-b-2 border-[#0b2017] bg-[#1b4332] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#143325]">
+                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        <span>Ajukan Layanan</span>
+                    </a>
+                @elseif ($incomingOpenCount > 0)
+                    <a href="{{ route('staff.tickets.incoming') }}" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#b45309]/30 bg-[#fbf4e4] px-3 py-1.5 text-xs font-bold text-[#784f14] hover:bg-[#f6e8c8] transition">
+                        <span class="h-2 w-2 rounded-full bg-[#926018]"></span>
+                        <span class="tabular-nums">{{ $incomingOpenCount }} Permohonan Baru</span>
+                    </a>
+                @endif
+
+                <!-- Notification Popover -->
+                <div class="relative">
+                    <button type="button" data-dropdown-toggle="notif-dropdown" class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d6ded7] bg-white text-[#3f5249] transition hover:bg-[#edf2ed] hover:text-[#10231b] cursor-pointer" aria-label="Notifikasi">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                        </svg>
+                        @if ($unreadCount > 0)
+                            <span class="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
+                                {{ $unreadCount > 9 ? '9+' : $unreadCount }}
+                            </span>
+                        @endif
+                    </button>
+
+                    <div id="notif-dropdown" data-dropdown-menu class="hidden absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-[#d6ded7] bg-white shadow-xl overflow-hidden z-50">
+                        <div class="flex items-center justify-between border-b border-[#e5ebe6] bg-[#f8faf8] px-4 py-3">
+                            <span class="text-xs font-bold text-[#10231b]">Notifikasi Terbaru ({{ $unreadCount }})</span>
+                            @if ($unreadCount > 0)
+                                <form method="POST" action="{{ route($isStaff ? 'staff.notifications.read-all' : 'pegawai.notifications.read-all') }}">
+                                    @csrf
+                                    <button type="submit" class="text-xs font-bold text-[#1b4332] hover:underline cursor-pointer">Tandai dibaca</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="max-h-72 divide-y divide-[#e5ebe6] overflow-y-auto">
+                            @forelse ($dropdownNotifications as $notif)
+                                <form method="POST" action="{{ route($isStaff ? 'staff.notifications.read' : 'pegawai.notifications.read', $notif) }}">
+                                    @csrf
+                                    <button type="submit" class="flex w-full items-start gap-2.5 px-4 py-3 text-left transition hover:bg-[#f8faf8] {{ $notif->is_read ? 'opacity-65' : 'bg-[#edf2ed]/60' }} cursor-pointer">
+                                        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ $notif->is_read ? 'bg-[#cfd9d2]' : 'bg-[#1b4332]' }}"></span>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="truncate text-xs font-bold text-[#10231b]">{{ $notif->title }}</p>
+                                            <p class="mt-0.5 line-clamp-2 text-xs text-[#3f5249]">{{ $notif->message }}</p>
+                                            <p class="mt-1 text-[11px] text-[#6b7d73]">{{ $notif->created_at?->diffForHumans() }}</p>
+                                        </div>
+                                    </button>
+                                </form>
+                            @empty
+                                <p class="px-4 py-8 text-center text-xs text-[#3f5249]">Belum ada notifikasi baru.</p>
+                            @endforelse
+                        </div>
+                        <a href="{{ route($isStaff ? 'staff.notifications.index' : 'pegawai.notifications.index') }}" class="block border-t border-[#e5ebe6] bg-[#f8faf8] px-4 py-2.5 text-center text-xs font-bold text-[#1b4332] hover:bg-[#edf2ed]">
+                            Buka Pusat Notifikasi &rarr;
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Compact Profile Pill -->
+                <a href="{{ route($isStaff ? 'staff.profile.show' : 'pegawai.profile.show') }}" class="hidden md:inline-flex items-center gap-2 rounded-lg border border-[#d6ded7] bg-[#f8faf8] px-2.5 py-1.5 transition hover:border-[#1b4332] hover:bg-[#edf2ed]">
+                    <span class="flex h-6 w-6 items-center justify-center rounded bg-[#1b4332] text-[10px] font-bold text-white">
+                        {{ $user?->initials() }}
+                    </span>
+                    <span class="max-w-[140px] truncate text-xs font-bold text-[#10231b]">{{ $user?->name }}</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Main Workspace Content -->
+        <main class="flex-1 p-4 sm:p-6 max-w-[1400px] w-full mx-auto">
+            @if (session('success'))
+                <div class="mb-5 flex items-center gap-2.5 rounded-xl border border-[#1b4332]/30 bg-[#edf2ed] px-4 py-3 text-xs font-semibold text-[#10231b]">
+                    <svg class="h-4 w-4 shrink-0 text-[#1b4332]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+                    <span>{{ session('success') }}</span>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="mb-5 rounded-xl border border-[#b45309]/40 bg-[#fffbeb] px-4 py-3 text-xs text-[#78350f]">
+                    <p class="font-bold">Periksa kembali data yang diinput:</p>
+                    <ul class="mt-1 list-disc list-inside space-y-0.5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @yield('content')
+        </main>
+    </div>
+</body>
+</html>

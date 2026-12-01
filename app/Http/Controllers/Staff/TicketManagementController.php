@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Http\Controllers\Staff;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Department;
+use App\Models\Technician;
+use App\Models\Ticket;
+use App\Services\SlaCalculatorService;
+use App\Services\TicketWorkflowService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class TicketManagementController extends Controller
+{
+    public function incoming(Request $request, SlaCalculatorService $sla): View
+    {
+        $tickets = Ticket::query()
+            ->with(['requester', 'department', 'category', 'subcategory', 'assignedTechnician.user'])
+            ->where(function (Builder $q): void {
+                $q->where('status', Ticket::STATUS_OPEN)
+                    ->orWhere('is_verified', false);
+            })
+            ->when($request->filled('search'), function (Builder $q) use ($request): void {
+                $term = '%'.trim((string) $request->string('search')).'%';
+                $q->where(fn (Builder $sub) => $sub->where('ticket_number', 'like', $term)->orWhere('title', 'like', $term));
+            })
+            ->orderByRaw("CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END")
+            ->orderBy('created_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        $warningThreshold = $sla->getGlobalWarningThreshold();
+
+        return view('staff.tickets.incoming', compact('tickets', 'warningThreshold'));
+    }
+
+    public function index(Request $request, SlaCalculatorService $sla): View
+    {
+        $tickets = Ticket::query()
+            ->with(['requester', 'department', 'category', 'assignedTechnician.user'])
+            ->when($request->filled('search'), function (Builder $q) use ($request): void {
+                $term = '%'.trim((string) $request->string('search')).'%';
+                $q->where(function (Builder $sub) use ($term): void {
+                    $sub->where('ticket_number', 'like', $term)
+                        ->orWhere('title', 'like', $term)
+                        ->orWhereHas('requester', fn (Builder $u) => $u->where('name', 'like', $term));
+                });
+            })
+            ->when($request->filled('status'), fn (Builder $q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('priority'), fn (Builder $q) => $q->where('priority', $request->string('priority')))
+            ->when($request->filled('category_id'), fn (Builder $q) => $q->where('category_id', $request->integer('category_id')))
+            ->when($request->filled('department_id'), fn (Builder $q) => $q->where('department_id', $request->integer('department_id')))
+            ->when($request->filled('technician_id'), fn (Builder $q) => $q->where('assigned_technician_id', $request->integer('technician_id')))
+            ->when($request->filled('date_from'), fn (Builder $q) => $q->whereDate('created_at', '>=', $request->string('date_from')))
+            ->when($request->filled('date_to'), fn (Builder $q) => $q->whereDate('created_at', '<=', $request->string('date_to')))
+            ->orderByDesc('created_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        $categories = Category::query()->orderBy('sort_order')->get();
+        $departments = Department::query()->orderBy('name')->get();
+        $technicians = Technician::query()->with('user')->get();
+        $warningThreshold = $sla->getGlobalWarningThreshold();
+
+        return view('staff.tickets.index', compact(
+            'tickets',
+            'categories',
+            'departments',
+            'technicians',
+            'warningThreshold'
+        ));
+    }
+
+    public function myTickets(Request $request, SlaCalculatorService $sla): View
+    {
+        $technician = $request->user()->technician;
+
+        $tickets = Ticket::query()
+            ->with(['requester', 'department', 'category', 'assignedTechnician.user'])
+            ->when(
+                $technician,
+                fn (Builder $q) => $q->where('assigned_technician_id', $technician->id),
+                fn (Builder $q) => $q->whereRaw('1 = 0')
+            )
+            ->when($request->filled('status'), fn (Builder $q) => $q->where('status', $request->string('status')))
+            ->orderByDesc('updated_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        $warningThreshold = $sla->getGlobalWarningThreshold();
+
+        return view('staff.tickets.my', compact('tickets', 'technician', 'warningThreshold'));
+    }
+
+    public function show(Ticket $ticket, SlaCalculatorService $sla): View
+    {
+        $ticket->load([
+            'requester.department',
+            'department',
+            'category',
+            'subcategory',
+            'assignedTechnician.user',
+            'verifier',
+            'closer',
+            'initialAttachments',
+            'rating',
+            'assignments' => fn ($q) => $q->with(['technician.user', 'assigner'])->orderByDesc('assigned_at'),
+            'replies' => fn ($q) => $q->with(['author.role', 'attachments'])->orderBy('created_at'),
+            'histories' => fn ($q) => $q->with('actor')->orderByDesc('created_at')->orderByDesc('id'),
+        ]);
+
+        $technicians = Technician::query()
+            ->with('user')
+            ->withCount(['activeTickets'])
+            ->available()
+            ->orderBy('specialty')
+            ->get();
+
+        $warningThreshold = $sla->getGlobalWarningThreshold();
+
+        return view('staff.tickets.show', compact('ticket', 'technicians', 'warningThreshold'));
+    }
+
+    public function verify(Request $request, Ticket $ticket, TicketWorkflowService $workflow): RedirectResponse
+    {
+        $validated = $request->validate([
+            'priority' => ['nullable', Rule::in(array_keys(Ticket::PRIORITIES))],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $workflow->verifyTicket(
+            $ticket,
+            $request->user(),
+            $validated['priority'] ?? null,
+            $validated['notes'] ?? null,
+            $request->ip()
+        );
+
+        return back()->with('success', "Tiket {$ticket->ticket_number} berhasil diverifikasi.");
+    }
+
+    public function updatePriority(Request $request, Ticket $ticket, TicketWorkflowService $workflow): RedirectResponse
+    {
+        $validated = $request->validate([
+            'priority' => ['required', Rule::in(array_keys(Ticket::PRIORITIES))],
+        ]);
+
+        $workflow->updatePriority($ticket, $request->user(), $validated['priority'], $request->ip());
+
+        return back()->with('success', 'Prioritas tiket berhasil diperbarui dan SLA disesuaikan.');
+    }
+
+    public function updateStatus(Request $request, Ticket $ticket, TicketWorkflowService $workflow): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(array_keys(Ticket::STATUSES))],
+            'resolution_summary' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if ($validated['status'] === Ticket::STATUS_RESOLVED && empty(trim((string) ($validated['resolution_summary'] ?? '')))) {
+            return back()->withErrors(['resolution_summary' => 'Mohon isi ringkasan penyelesaian saat mengubah status menjadi Resolved.']);
+        }
+
+        $workflow->updateStatus(
+            $ticket,
+            $request->user(),
+            $validated['status'],
+            $validated['resolution_summary'] ?? null,
+            $request->ip()
+        );
+
+        return back()->with('success', 'Status tiket berhasil diperbarui menjadi '.(Ticket::STATUSES[$validated['status']] ?? $validated['status']).'.');
+    }
+}

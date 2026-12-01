@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Department;
+use App\Models\Ticket;
+use App\Models\User;
+use Database\Seeders\TalasHelpdeskSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Tests\TestCase;
+
+class PortalHelpdeskTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(TalasHelpdeskSeeder::class);
+    }
+
+    public function test_operator_and_admin_can_login_simultaneously_and_view_dashboards(): void
+    {
+        $this->get(route('portal.captcha'));
+        $pegawaiResponse = $this->post(route('portal.login'), [
+            'role' => 'skpd',
+            'instansi' => 'DISKOMINFO',
+            'password' => 'password',
+            'captcha' => (string) session('portal_captcha'),
+        ]);
+        $pegawaiResponse->assertRedirect(route('pegawai.dashboard'));
+
+        $this->get(route('portal.captcha'));
+        $adminResponse = $this->post(route('portal.login'), [
+            'role' => 'admin',
+            'instansi' => 'ADMIN-APTIKA',
+            'password' => 'password',
+            'captcha' => (string) session('portal_captcha'),
+        ]);
+        $adminResponse->assertRedirect(route('staff.dashboard'));
+
+        $this->assertTrue(Auth::guard('pegawai')->check());
+        $this->assertTrue(Auth::guard('staff')->check());
+
+        $this->get(route('pegawai.dashboard'))
+            ->assertOk()
+            ->assertSee('Dashboard Layanan &amp; Tiket TALAS BOGOR', false);
+
+        $this->get(route('staff.dashboard'))
+            ->assertOk()
+            ->assertSee('Dashboard Pengelolaan Layanan TALAS BOGOR');
+    }
+
+    public function test_operator_can_submit_ticket_and_supervisor_can_manage_and_export_reports(): void
+    {
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $supervisor = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+        $category = Category::query()->where('slug', 'domain-bogorkab')->firstOrFail();
+        $department = Department::query()->findOrFail($operator->department_id);
+
+        $this->actingAs($operator, 'pegawai');
+
+        $storeResponse = $this->post(route('pegawai.tickets.store'), [
+            'title' => 'Permohonan Domain Baru puskesmas-cibinong.bogorkab.go.id',
+            'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+            'category_id' => $category->id,
+            'department_id' => $department->id,
+            'location_detail' => 'puskesmas-cibinong.bogorkab.go.id',
+            'urgency' => Ticket::PRIORITY_HIGH,
+            'description' => 'Mohon aktivasi subdomain resmi untuk sistem antrean Puskesmas Cibinong.',
+        ]);
+
+        $ticket = Ticket::query()->where('title', 'Permohonan Domain Baru puskesmas-cibinong.bogorkab.go.id')->firstOrFail();
+        $storeResponse->assertRedirect(route('pegawai.tickets.show', $ticket));
+
+        $this->get(route('pegawai.tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee($ticket->ticket_number);
+
+        $this->actingAs($supervisor, 'staff');
+
+        $this->post(route('staff.tickets.verify', $ticket))
+            ->assertRedirect();
+
+        $this->get(route('staff.reports.index'))
+            ->assertOk()
+            ->assertSee('Laporan &amp; Analitik Penanganan Layanan', false);
+
+        $this->get(route('staff.reports.export.pdf'))
+            ->assertOk()
+            ->assertSee('LAPORAN LAYANAN &amp; HELPDESK TALAS BOGOR', false);
+
+        $this->get(route('staff.reports.export.excel'))
+            ->assertOk();
+    }
+}

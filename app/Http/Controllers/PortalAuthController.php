@@ -21,6 +21,25 @@ class PortalAuthController extends Controller
     private const ALLOWED_ROLES = ['skpd', 'kec', 'desa', 'admin'];
 
     /**
+     * Arahkan akses langsung /login ke beranda sambil membuka modal login portal resmi TALAS.
+     */
+    public function showLogin(): RedirectResponse
+    {
+        $pegawaiUser = Auth::guard('pegawai')->user();
+        $staffUser = Auth::guard('staff')->user();
+
+        if ($pegawaiUser instanceof User && $pegawaiUser->isActive() && ! ($staffUser instanceof User)) {
+            return redirect()->route('pegawai.dashboard');
+        }
+
+        if ($staffUser instanceof User && $staffUser->isActive() && ! ($pegawaiUser instanceof User)) {
+            return redirect()->route('staff.dashboard');
+        }
+
+        return redirect()->route('beranda')->with('portal_open', true);
+    }
+
+    /**
      * Hasilkan gambar SVG captcha 4 digit dan simpan kode aktifnya di sesi.
      */
     public function captcha(Request $request): Response
@@ -64,7 +83,7 @@ class PortalAuthController extends Controller
     }
 
     /**
-     * Validasi pengajuan login portal operator maupun admin TALAS BOGOR.
+     * Validasi pengajuan login portal operator maupun admin TALAS BOGOR dan arahkan ke dashboard.
      */
     public function login(Request $request): RedirectResponse
     {
@@ -123,20 +142,37 @@ class PortalAuthController extends Controller
         RateLimiter::hit($throttleKey, 60);
 
         $password = (string) $validated['password'];
+        /** @var User|null $user */
         $user = User::query()
-            ->where('name', $matchedOption['label'])
-            ->orWhere('name', $matchedOption['value'])
+            ->with(['role', 'department'])
+            ->where(function ($query) use ($matchedOption): void {
+                $query->where('name', $matchedOption['label'])
+                    ->orWhere('name', $matchedOption['value']);
+            })
             ->first();
 
         if ($user !== null && Hash::check($password, $user->password)) {
+            if (! $user->isActive()) {
+                $statusMessage = match ($user->account_status) {
+                    User::STATUS_PENDING => 'Akun Anda masih menunggu persetujuan dan aktivasi oleh Admin Diskominfo.',
+                    User::STATUS_REJECTED => 'Pendaftaran akun Anda ditolak'.($user->rejection_reason ? ": {$user->rejection_reason}" : '.'),
+                    default => 'Akun Anda sedang dinonaktifkan. Silakan hubungi Admin Diskominfo.',
+                };
+
+                return $this->failLogin($request, 'credentials', $statusMessage);
+            }
+
             RateLimiter::clear($throttleKey);
-            Auth::login($user);
+
+            $guard = ($role === 'admin' || $user->isStaff()) ? 'staff' : 'pegawai';
+            Auth::guard($guard)->login($user);
+            Auth::guard('web')->login($user);
             $request->session()->regenerate();
 
-            return back()
-                ->with('portal_open', true)
-                ->with('portal_role', $role)
-                ->with('portal_status', 'Berhasil masuk sebagai '.$matchedOption['label'].'.');
+            $targetUrl = $guard === 'staff' ? route('staff.dashboard') : route('pegawai.dashboard');
+
+            return redirect()->to($targetUrl)
+                ->with('success', 'Selamat datang, '.$matchedOption['label'].'.');
         }
 
         return $this->failLogin(
@@ -144,6 +180,52 @@ class PortalAuthController extends Controller
             'credentials',
             'Kredensial untuk '.$matchedOption['label'].' belum terverifikasi di server lokal atau kata sandi tidak sesuai.'
         );
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::guard('web')->logout();
+        Auth::guard('pegawai')->logout();
+        Auth::guard('staff')->logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('beranda')
+            ->with('portal_open', true)
+            ->with('portal_status', 'Anda telah keluar dari seluruh sesi sistem.');
+    }
+
+    public function logoutPegawai(Request $request): RedirectResponse
+    {
+        $pegawaiId = Auth::guard('pegawai')->id();
+        Auth::guard('pegawai')->logout();
+
+        if ($pegawaiId !== null && Auth::guard('web')->id() === $pegawaiId) {
+            Auth::guard('web')->logout();
+        }
+
+        $request->session()->regenerateToken();
+
+        return redirect()->route('beranda')
+            ->with('portal_open', true)
+            ->with('portal_status', 'Sesi Operator Instansi telah keluar.');
+    }
+
+    public function logoutStaff(Request $request): RedirectResponse
+    {
+        $staffId = Auth::guard('staff')->id();
+        Auth::guard('staff')->logout();
+
+        if ($staffId !== null && Auth::guard('web')->id() === $staffId) {
+            Auth::guard('web')->logout();
+        }
+
+        $request->session()->regenerateToken();
+
+        return redirect()->route('beranda')
+            ->with('portal_open', true)
+            ->with('portal_status', 'Sesi Admin Diskominfo telah keluar.');
     }
 
     private function failLogin(Request $request, string $field, string $message): RedirectResponse

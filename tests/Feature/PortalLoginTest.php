@@ -110,9 +110,8 @@ class PortalLoginTest extends TestCase
             'captcha' => $captchaCode,
         ]);
 
-        $response->assertRedirect('/');
-        $response->assertSessionHas('portal_open', true);
-        $response->assertSessionHas('portal_status', 'Berhasil masuk sebagai DISKOMINFO.');
+        $response->assertRedirect(route('pegawai.dashboard'));
         $this->assertAuthenticatedAs($user);
+        $this->assertAuthenticatedAs($user, 'pegawai');
     }
 }

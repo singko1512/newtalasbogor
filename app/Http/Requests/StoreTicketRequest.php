@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\Ticket;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StoreTicketRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->isActive() ?? false;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'min:5', 'max:255'],
+            'ticket_type' => ['required', Rule::in([Ticket::TYPE_INCIDENT, Ticket::TYPE_SERVICE_REQUEST])],
+            'category_id' => ['required', 'exists:categories,id'],
+            'subcategory_id' => [
+                'nullable',
+                Rule::exists('subcategories', 'id')->where('category_id', $this->input('category_id')),
+            ],
+            'department_id' => ['required', 'exists:departments,id'],
+            'location_detail' => ['nullable', 'string', 'max:255'],
+            'urgency' => ['required', Rule::in([
+                Ticket::PRIORITY_LOW,
+                Ticket::PRIORITY_MEDIUM,
+                Ticket::PRIORITY_HIGH,
+                Ticket::PRIORITY_CRITICAL,
+            ])],
+            'description' => ['required', 'string', 'min:15', 'max:5000'],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'Judul laporan wajib diisi.',
+            'title.min' => 'Judul laporan minimal 5 karakter.',
+            'ticket_type.required' => 'Jenis tiket wajib dipilih.',
+            'category_id.required' => 'Kategori layanan wajib dipilih.',
+            'subcategory_id.exists' => 'Subkategori tidak sesuai dengan kategori yang dipilih.',
+            'department_id.required' => 'Unit kerja wajib dipilih.',
+            'urgency.required' => 'Tingkat urgensi wajib dipilih.',
+            'description.required' => 'Deskripsi permasalahan wajib diisi.',
+            'description.min' => 'Jelaskan permasalahan minimal 15 karakter agar tim dapat memverifikasi.',
+            'attachments.max' => 'Maksimal 5 file lampiran dalam satu pengajuan.',
+            'attachments.*.max' => 'Ukuran setiap lampiran maksimal 5 MB.',
+            'attachments.*.mimes' => 'Format file harus berupa JPG, PNG, WEBP, PDF, DOC, DOCX, XLS, atau XLSX.',
+        ];
+    }
+}
