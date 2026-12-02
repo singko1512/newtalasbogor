@@ -2092,6 +2092,12 @@ function initModals(closeMobileNav) {
             return;
         }
         if (event.key === 'Escape') {
+            const openCombobox = activeModal.querySelector('[data-portal-combobox][data-open="true"]');
+            if (openCombobox) {
+                event.preventDefault();
+                activeModal.dispatchEvent(new CustomEvent('talas:close-combobox'));
+                return;
+            }
             event.preventDefault();
             closeModal(true);
             return;
@@ -2392,6 +2398,15 @@ function initPortalLoginForm() {
     const badgeEl = portalModal.querySelector('[data-portal-role-badge]');
     const instansiLabelEl = portalModal.querySelector('[data-portal-instansi-label]');
     const instansiCountEl = portalModal.querySelector('[data-portal-instansi-count]');
+    const comboboxEl = portalModal.querySelector('[data-portal-combobox]');
+    const comboboxControl = portalModal.querySelector('[data-portal-combobox-control]');
+    const comboboxTrigger = portalModal.querySelector('[data-portal-combobox-trigger]');
+    const comboboxIcon = portalModal.querySelector('[data-portal-combobox-icon]');
+    const comboboxLabel = portalModal.querySelector('[data-portal-combobox-label]');
+    const comboboxChevron = portalModal.querySelector('[data-portal-combobox-chevron]');
+    const comboboxClear = portalModal.querySelector('[data-portal-combobox-clear]');
+    const comboboxPanel = portalModal.querySelector('[data-portal-combobox-panel]');
+    const comboboxList = portalModal.querySelector('[data-portal-combobox-list]');
     const filterInput = portalModal.querySelector('[data-portal-instansi-filter]');
     const selectEl = portalModal.querySelector('[data-portal-instansi-select]');
     const passwordInput = portalModal.querySelector('[data-portal-password-input]');
@@ -2399,23 +2414,68 @@ function initPortalLoginForm() {
     const captchaInput = portalModal.querySelector('[data-portal-captcha-input]');
     const captchaImg = portalModal.querySelector('[data-portal-captcha-img]');
     const captchaReload = portalModal.querySelector('[data-portal-captcha-reload]');
+    const statusBanner = portalModal.querySelector('[data-portal-status-banner]');
     const errorBox = portalModal.querySelector('[data-portal-error-box]');
 
-    if (!form || !roleInput || !selectEl) {
+    if (statusBanner) {
+        const dismissStatusBanner = () => {
+            if (statusBanner.dataset.dismissed === 'true') {
+                return;
+            }
+            statusBanner.dataset.dismissed = 'true';
+            if (prefersReducedMotion()) {
+                statusBanner.classList.add('hidden');
+                return;
+            }
+            statusBanner.style.opacity = '0';
+            window.setTimeout(() => {
+                statusBanner.classList.add('hidden');
+            }, 300);
+        };
+
+        window.setTimeout(dismissStatusBanner, 2800);
+        portalModal.addEventListener('talas:portal-role-changed', dismissStatusBanner, { once: true });
+    }
+
+    if (!form || !roleInput || !selectEl || !comboboxEl || !comboboxTrigger || !comboboxPanel || !comboboxList) {
         return;
     }
 
     const roleMeta = {
-        skpd: { heading: 'Login SKPD / OPD', badge: 'SKPD', label: 'Instansi SKPD / OPD' },
-        kec: { heading: 'Login Kecamatan', badge: 'KEC', label: 'Wilayah Kecamatan' },
-        desa: { heading: 'Login Desa (desa.id)', badge: 'DESA', label: 'Pemerintah Desa' },
-        admin: { heading: 'Login Admin Diskominfo', badge: 'ADMIN', label: 'Bidang Pengelola' },
+        skpd: {
+            heading: 'Login SKPD / OPD',
+            badge: 'SKPD',
+            label: 'Instansi SKPD / OPD',
+            placeholder: 'Pilih SKPD / Perangkat Daerah...',
+        },
+        kec: {
+            heading: 'Login Kecamatan',
+            badge: 'KEC',
+            label: 'Wilayah Kecamatan',
+            placeholder: 'Pilih Wilayah Kecamatan...',
+        },
+        desa: {
+            heading: 'Login Desa (desa.id)',
+            badge: 'DESA',
+            label: 'Pemerintah Desa',
+            placeholder: 'Pilih Pemerintah Desa...',
+        },
+        admin: {
+            heading: 'Login Admin Diskominfo',
+            badge: 'ADMIN',
+            label: 'Bidang Pengelola',
+            placeholder: 'Pilih Bidang Pengelola...',
+        },
     };
 
     let currentRole = portalModal.getAttribute('data-portal-initial-role') || roleInput.value || 'skpd';
     if (!Object.prototype.hasOwnProperty.call(loginOptions, currentRole)) {
         currentRole = 'skpd';
     }
+
+    let isComboboxOpen = false;
+    let highlightedIndex = -1;
+    let visibleOptions = [];
 
     const showError = (message) => {
         if (!errorBox) {
@@ -2430,27 +2490,49 @@ function initPortalLoginForm() {
         errorBox.classList.remove('hidden');
     };
 
-    const renderOptions = (roleKey, queryText = '', preferredValue = '') => {
-        const config = loginOptions[roleKey] || { placeholder: '--- PILIH ---', options: [] };
+    const getRoleConfig = (roleKey) => loginOptions[roleKey] || { placeholder: '--- PILIH ---', options: [] };
+
+    const updateTriggerDisplay = (roleKey) => {
+        const config = getRoleConfig(roleKey);
+        const meta = roleMeta[roleKey] || roleMeta.skpd;
         const allOptions = Array.isArray(config.options) ? config.options : [];
-        const needle = queryText.trim().toLowerCase();
-        const filtered = needle
-            ? allOptions.filter((opt) =>
-                String(opt.label || '').toLowerCase().includes(needle)
-                || String(opt.value || '').toLowerCase().includes(needle),
-            )
-            : allOptions;
+        const selectedVal = selectEl.value || '0';
+        const match = allOptions.find((opt) => opt.value === selectedVal);
 
+        if (comboboxLabel) {
+            comboboxLabel.textContent = match ? match.label : (meta.placeholder || config.placeholder || 'Pilih Instansi...');
+            comboboxLabel.classList.toggle('font-semibold', Boolean(match));
+            comboboxLabel.classList.toggle('text-[#10231b]', Boolean(match));
+            comboboxLabel.classList.toggle('font-medium', !match);
+            comboboxLabel.classList.toggle('text-[#55685e]', !match);
+        }
+
+        if (comboboxIcon) {
+            comboboxIcon.classList.toggle('bg-[#1b4332]', Boolean(match));
+            comboboxIcon.classList.toggle('text-white', Boolean(match));
+            comboboxIcon.classList.toggle('bg-[#edf2ed]', !match);
+            comboboxIcon.classList.toggle('text-[#1b4332]', !match);
+        }
+
+        if (comboboxClear) {
+            comboboxClear.classList.toggle('hidden', !match);
+            comboboxClear.classList.toggle('inline-flex', Boolean(match));
+        }
+    };
+
+    const syncNativeSelect = (roleKey, preferredValue = '') => {
+        const config = getRoleConfig(roleKey);
+        const allOptions = Array.isArray(config.options) ? config.options : [];
         const targetValue = preferredValue || selectEl.value || '0';
-        selectEl.textContent = '';
 
+        selectEl.textContent = '';
         const placeholderOpt = document.createElement('option');
         placeholderOpt.value = '0';
         placeholderOpt.textContent = config.placeholder || '--- PILIH ---';
         selectEl.appendChild(placeholderOpt);
 
         let foundMatch = false;
-        filtered.forEach((opt) => {
+        allOptions.forEach((opt) => {
             const optionEl = document.createElement('option');
             optionEl.value = opt.value;
             optionEl.textContent = opt.label;
@@ -2462,14 +2544,152 @@ function initPortalLoginForm() {
         });
 
         if (!foundMatch) {
+            selectEl.value = '0';
             placeholderOpt.selected = true;
         }
 
+        updateTriggerDisplay(roleKey);
+    };
+
+    const renderComboboxList = (roleKey, queryText = '') => {
+        const config = getRoleConfig(roleKey);
+        const allOptions = Array.isArray(config.options) ? config.options : [];
+        const needle = queryText.trim().toLowerCase();
+        visibleOptions = needle
+            ? allOptions.filter((opt) =>
+                String(opt.label || '').toLowerCase().includes(needle)
+                || String(opt.value || '').toLowerCase().includes(needle),
+            )
+            : allOptions;
+
+        comboboxList.textContent = '';
+        const currentSelected = selectEl.value || '0';
+
         if (instansiCountEl) {
             instansiCountEl.textContent = needle
-                ? `${filtered.length} dari ${allOptions.length} pilihan`
+                ? `${visibleOptions.length} dari ${allOptions.length} pilihan`
                 : `${allOptions.length} pilihan`;
         }
+
+        if (visibleOptions.length === 0) {
+            highlightedIndex = -1;
+            const emptyItem = document.createElement('li');
+            emptyItem.className = 'px-3 py-3 text-center text-xs text-[#3f5249]';
+            emptyItem.textContent = `Tidak ada hasil yang cocok untuk "${queryText.trim()}".`;
+            comboboxList.appendChild(emptyItem);
+            return;
+        }
+
+        const selectedIdx = visibleOptions.findIndex((opt) => opt.value === currentSelected);
+        highlightedIndex = selectedIdx >= 0 ? selectedIdx : 0;
+
+        visibleOptions.forEach((opt, idx) => {
+            const isSelected = opt.value === currentSelected;
+            const isHighlighted = idx === highlightedIndex;
+            const item = document.createElement('li');
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', String(isSelected));
+            item.setAttribute('data-option-index', String(idx));
+            item.setAttribute('data-option-value', opt.value);
+            item.className = [
+                'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs transition-colors sm:text-[13px]',
+                isSelected
+                    ? 'border-l-2 border-[#1b4332] bg-[#edf2ed] font-bold text-[#1b4332]'
+                    : isHighlighted
+                        ? 'bg-[#f6f5f0] text-[#10231b]'
+                        : 'text-[#10231b] hover:bg-[#f6f5f0]',
+            ].join(' ');
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'min-w-0 flex-1 truncate';
+            textSpan.textContent = opt.label;
+            item.appendChild(textSpan);
+
+            if (isSelected) {
+                const badge = document.createElement('span');
+                badge.className = 'shrink-0 rounded-full bg-[#1b4332]/12 px-2 py-0.5 text-[10px] font-bold uppercase text-[#1b4332]';
+                badge.textContent = 'Dipilih';
+                item.appendChild(badge);
+            }
+
+            item.addEventListener('mouseenter', () => {
+                setHighlightedIndex(idx, false);
+            });
+
+            item.addEventListener('mousedown', (event) => {
+                // Prevent input blur before selection completes
+                event.preventDefault();
+                selectOption(opt.value);
+            });
+
+            comboboxList.appendChild(item);
+        });
+    };
+
+    const setHighlightedIndex = (nextIdx, scrollIntoView = true) => {
+        if (!visibleOptions.length) {
+            highlightedIndex = -1;
+            return;
+        }
+        highlightedIndex = (nextIdx + visibleOptions.length) % visibleOptions.length;
+        const items = comboboxList.querySelectorAll('[role="option"]');
+        items.forEach((node, idx) => {
+            const isSelected = node.getAttribute('aria-selected') === 'true';
+            const active = idx === highlightedIndex;
+            if (!isSelected) {
+                node.classList.toggle('bg-[#f6f5f0]', active);
+            } else {
+                node.classList.toggle('ring-1', active);
+                node.classList.toggle('ring-[#1b4332]/40', active);
+            }
+            if (active && scrollIntoView) {
+                node.scrollIntoView({ block: 'nearest' });
+            }
+        });
+    };
+
+    const closeCombobox = (returnFocusToTrigger = false) => {
+        if (!isComboboxOpen) {
+            return;
+        }
+        isComboboxOpen = false;
+        comboboxEl.setAttribute('data-open', 'false');
+        comboboxPanel.classList.add('hidden');
+        comboboxTrigger.setAttribute('aria-expanded', 'false');
+        comboboxChevron?.classList.remove('rotate-180');
+        comboboxControl?.classList.remove('border-[#1b4332]', 'ring-2', 'ring-[#1b4332]/15', 'shadow-[0_4px_12px_-4px_rgba(27,67,50,0.18)]');
+        if (returnFocusToTrigger) {
+            comboboxTrigger.focus();
+        }
+    };
+
+    const openCombobox = () => {
+        if (isComboboxOpen) {
+            return;
+        }
+        isComboboxOpen = true;
+        comboboxEl.setAttribute('data-open', 'true');
+        comboboxPanel.classList.remove('hidden');
+        comboboxTrigger.setAttribute('aria-expanded', 'true');
+        comboboxChevron?.classList.add('rotate-180');
+        comboboxControl?.classList.add('border-[#1b4332]', 'ring-2', 'ring-[#1b4332]/15', 'shadow-[0_4px_12px_-4px_rgba(27,67,50,0.18)]');
+
+        renderComboboxList(currentRole, filterInput ? filterInput.value : '');
+        requestAnimationFrame(() => {
+            comboboxPanel.scrollIntoView({ block: 'nearest' });
+            const activeNode = comboboxList.querySelector(`[data-option-index="${highlightedIndex}"]`);
+            if (activeNode instanceof HTMLElement) {
+                activeNode.scrollIntoView({ block: 'nearest' });
+            }
+            filterInput?.focus();
+        });
+    };
+
+    const selectOption = (value) => {
+        selectEl.value = value;
+        updateTriggerDisplay(currentRole);
+        showError('');
+        closeCombobox(true);
     };
 
     const syncRoleForm = (roleKey, { clearFilter = false, preferredValue = '' } = {}) => {
@@ -2478,6 +2698,7 @@ function initPortalLoginForm() {
         }
         currentRole = roleKey;
         roleInput.value = roleKey;
+        closeCombobox(false);
 
         const meta = roleMeta[roleKey] || roleMeta.skpd;
         if (headingEl) {
@@ -2489,18 +2710,88 @@ function initPortalLoginForm() {
         if (instansiLabelEl) {
             instansiLabelEl.textContent = meta.label;
         }
+        if (comboboxIcon) {
+            comboboxIcon.querySelectorAll('[data-portal-combobox-role-icon]').forEach((iconNode) => {
+                const matches = iconNode.getAttribute('data-portal-combobox-role-icon') === roleKey;
+                iconNode.classList.toggle('hidden', !matches);
+            });
+        }
 
         if (clearFilter && filterInput) {
             filterInput.value = '';
         }
 
-        const filterVal = filterInput ? filterInput.value : '';
-        renderOptions(roleKey, filterVal, preferredValue);
+        syncNativeSelect(roleKey, preferredValue);
+        renderComboboxList(roleKey, filterInput ? filterInput.value : '');
     };
 
     syncRoleForm(currentRole, {
         clearFilter: false,
         preferredValue: portalModal.getAttribute('data-portal-initial-instansi') || '',
+    });
+
+    comboboxTrigger.addEventListener('click', () => {
+        if (isComboboxOpen) {
+            closeCombobox(false);
+        } else {
+            openCombobox();
+        }
+    });
+
+    comboboxTrigger.addEventListener('keydown', (event) => {
+        if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+            event.preventDefault();
+            openCombobox();
+        }
+    });
+
+    if (comboboxClear) {
+        comboboxClear.addEventListener('click', () => {
+            if (filterInput) {
+                filterInput.value = '';
+            }
+            selectEl.value = '0';
+            updateTriggerDisplay(currentRole);
+            renderComboboxList(currentRole, '');
+            comboboxTrigger.focus();
+        });
+    }
+
+    if (filterInput) {
+        filterInput.addEventListener('input', () => {
+            renderComboboxList(currentRole, filterInput.value);
+        });
+
+        filterInput.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setHighlightedIndex(highlightedIndex + 1, true);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setHighlightedIndex(highlightedIndex - 1, true);
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (highlightedIndex >= 0 && visibleOptions[highlightedIndex]) {
+                    selectOption(visibleOptions[highlightedIndex].value);
+                }
+            } else if (event.key === 'Tab') {
+                closeCombobox(false);
+            }
+        });
+    }
+
+    document.addEventListener('click', (event) => {
+        if (isComboboxOpen && event.target instanceof Node && !comboboxEl.contains(event.target)) {
+            closeCombobox(false);
+        }
+    });
+
+    portalModal.addEventListener('talas:close-combobox', () => {
+        closeCombobox(true);
+    });
+
+    portalModal.addEventListener('talas:modal-closed', () => {
+        closeCombobox(false);
     });
 
     portalModal.addEventListener('talas:portal-role-changed', (event) => {
@@ -2510,12 +2801,6 @@ function initPortalLoginForm() {
             syncRoleForm(nextRole, { clearFilter: true, preferredValue: '0' });
         }
     });
-
-    if (filterInput) {
-        filterInput.addEventListener('input', () => {
-            renderOptions(currentRole, filterInput.value, selectEl.value);
-        });
-    }
 
     if (passwordToggle && passwordInput) {
         const showIcon = passwordToggle.querySelector('[data-eye-show]');
@@ -2544,7 +2829,7 @@ function initPortalLoginForm() {
         if (!selectEl.value || selectEl.value === '0') {
             event.preventDefault();
             showError('Silakan pilih instansi atau unit pengelola terlebih dahulu.');
-            selectEl.focus();
+            openCombobox();
             return;
         }
         if (passwordInput && passwordInput.value.trim() === '') {

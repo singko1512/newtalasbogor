@@ -91,13 +91,12 @@
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
-                                <label for="department_id" class="block text-xs font-semibold text-slate-700">Dinas / OPD Pemohon <span class="text-red-600">*</span></label>
-                                <select id="department_id" name="department_id" required
-                                    class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
-                                    @foreach ($departments as $department)
-                                        <option value="{{ $department->id }}" @selected(old('department_id', $user->department_id) == $department->id)>{{ $department->name }}</option>
-                                    @endforeach
-                                </select>
+                                <span class="block text-xs font-semibold text-slate-700">Dinas / OPD Pemohon <span class="text-red-600">*</span></span>
+                                <div class="mt-1.5 flex min-h-[38px] items-center rounded-lg border border-[#cfd9d2] bg-[#f8faf8] px-3 py-2 text-sm font-semibold text-[#10231b]"
+                                     aria-readonly="true"
+                                     data-locked-department>
+                                    <span class="truncate">{{ $user->department?->name ?? $user->name }}</span>
+                                </div>
                             </div>
 
                             <div>
@@ -127,13 +126,13 @@
                         </div>
 
                         <div>
-                            <label for="attachments" class="block text-xs font-semibold text-slate-700">3. Dokumen Pendukung (Surat Permohonan / SK / Screenshot)</label>
+                            <label for="attachments" class="block text-xs font-semibold text-slate-700">3. Dokumen Pendukung (Surat Permohonan / SK / Screenshot) <span class="text-red-600">*</span></label>
                             <div class="mt-1.5 rounded-xl border border-dashed border-[#cfd9d2] bg-[#f8faf8] p-4">
-                                <input id="attachments" type="file" name="attachments[]" multiple
+                                <input id="attachments" type="file" name="attachments[]" multiple required
                                     data-file-input data-file-preview="create-file-preview"
                                     accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx"
                                     class="block w-full text-xs text-[#3f5249] file:mr-3 file:rounded-lg file:border file:border-[#cfd9d2] file:bg-white file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-[#10231b] file:shadow-2xs hover:file:bg-slate-100 cursor-pointer">
-                                <p class="mt-2 text-[11px] text-[#3f5249]">Maksimal 5 file (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX), masing-masing maks. 5 MB.</p>
+                                <p class="mt-2 text-[11px] text-[#3f5249]">Wajib melampirkan minimal 1 dokumen. Maksimal 5 file (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX), masing-masing maks. 5 MB.</p>
                                 <div id="create-file-preview" class="mt-2.5 space-y-1.5"></div>
                             </div>
                         </div>

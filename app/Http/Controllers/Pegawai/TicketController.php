@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTicketRequest;
 use App\Models\Category;
-use App\Models\Department;
 use App\Models\Ticket;
 use App\Services\TicketWorkflowService;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,8 +44,8 @@ class TicketController extends Controller
     public function create(Request $request): View
     {
         $user = $request->user();
+        $user->loadMissing('department');
         $categories = Category::query()->active()->with(['subcategories' => fn ($q) => $q->active()->orderBy('name')])->orderBy('sort_order')->get();
-        $departments = Department::query()->active()->orderBy('name')->get();
 
         $preselectedCategory = null;
         if ($request->filled('category')) {
@@ -59,7 +58,6 @@ class TicketController extends Controller
         return view('pegawai.tickets.create', compact(
             'user',
             'categories',
-            'departments',
             'preselectedCategory',
             'preselectedType'
         ));

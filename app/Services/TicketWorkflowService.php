@@ -43,7 +43,7 @@ class TicketWorkflowService
             $ticket = Ticket::query()->create([
                 'ticket_number' => $this->numberGenerator->generate(),
                 'user_id' => $requester->id,
-                'department_id' => $data['department_id'],
+                'department_id' => $requester->department_id ?? $data['department_id'],
                 'category_id' => $data['category_id'],
                 'subcategory_id' => $data['subcategory_id'] ?? null,
                 'assigned_technician_id' => $targetTechnician?->id,

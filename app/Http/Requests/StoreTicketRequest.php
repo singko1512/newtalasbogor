@@ -23,7 +23,11 @@ class StoreTicketRequest extends FormRequest
                 'nullable',
                 Rule::exists('subcategories', 'id')->where('category_id', $this->input('category_id')),
             ],
-            'department_id' => ['required', 'exists:departments,id'],
+            'department_id' => [
+                Rule::requiredIf(fn (): bool => $this->user()?->department_id === null),
+                'nullable',
+                'exists:departments,id',
+            ],
             'location_detail' => ['nullable', 'string', 'max:255'],
             'urgency' => ['required', Rule::in([
                 Ticket::PRIORITY_LOW,
@@ -32,7 +36,7 @@ class StoreTicketRequest extends FormRequest
                 Ticket::PRIORITY_CRITICAL,
             ])],
             'description' => ['required', 'string', 'min:15', 'max:5000'],
-            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments' => ['required', 'array', 'min:1', 'max:5'],
             'attachments.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx'],
         ];
     }
@@ -49,6 +53,8 @@ class StoreTicketRequest extends FormRequest
             'urgency.required' => 'Tingkat urgensi wajib dipilih.',
             'description.required' => 'Deskripsi permasalahan wajib diisi.',
             'description.min' => 'Jelaskan permasalahan minimal 15 karakter agar tim dapat memverifikasi.',
+            'attachments.required' => 'Dokumen pendukung wajib diunggah (minimal 1 file).',
+            'attachments.min' => 'Dokumen pendukung wajib diunggah (minimal 1 file).',
             'attachments.max' => 'Maksimal 5 file lampiran dalam satu pengajuan.',
             'attachments.*.max' => 'Ukuran setiap lampiran maksimal 5 MB.',
             'attachments.*.mimes' => 'Format file harus berupa JPG, PNG, WEBP, PDF, DOC, DOCX, XLS, atau XLSX.',

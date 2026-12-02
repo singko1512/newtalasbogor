@@ -10,7 +10,9 @@ use App\Models\Ticket;
 use App\Models\User;
 use Database\Seeders\TalasHelpdeskSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PortalHelpdeskTest extends TestCase
@@ -57,6 +59,7 @@ class PortalHelpdeskTest extends TestCase
 
     public function test_operator_can_submit_ticket_and_supervisor_can_manage_and_export_reports(): void
     {
+        Storage::fake('local');
         $operator = User::query()->where('name', 'DINKES')->firstOrFail();
         $supervisor = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
         $category = Category::query()->where('slug', 'domain-bogorkab')->firstOrFail();
@@ -72,6 +75,9 @@ class PortalHelpdeskTest extends TestCase
             'location_detail' => 'puskesmas-cibinong.bogorkab.go.id',
             'urgency' => Ticket::PRIORITY_HIGH,
             'description' => 'Mohon aktivasi subdomain resmi untuk sistem antrean Puskesmas Cibinong.',
+            'attachments' => [
+                UploadedFile::fake()->create('surat-permohonan.pdf', 120, 'application/pdf'),
+            ],
         ]);
 
         $ticket = Ticket::query()->where('title', 'Permohonan Domain Baru puskesmas-cibinong.bogorkab.go.id')->firstOrFail();
@@ -100,6 +106,7 @@ class PortalHelpdeskTest extends TestCase
 
     public function test_creating_ticket_auto_assigns_to_matching_diskominfo_admin_by_category_and_subcategory(): void
     {
+        Storage::fake('local');
         $operator = User::query()->where('name', 'DINKES')->firstOrFail();
         $department = Department::query()->findOrFail($operator->department_id);
 
@@ -128,6 +135,9 @@ class PortalHelpdeskTest extends TestCase
                 'department_id' => $department->id,
                 'urgency' => Ticket::PRIORITY_MEDIUM,
                 'description' => 'Pengujian penugasan otomatis ke admin bidang.',
+                'attachments' => [
+                    UploadedFile::fake()->create("lampiran-{$idx}.pdf", 80, 'application/pdf'),
+                ],
             ])->assertRedirect();
 
             $ticket = Ticket::query()->where('title', $title)->with('assignedTechnician.user')->firstOrFail();
@@ -145,6 +155,7 @@ class PortalHelpdeskTest extends TestCase
 
     public function test_assigned_admin_can_handover_ticket_and_dropdown_excludes_logged_in_admin(): void
     {
+        Storage::fake('local');
         $operator = User::query()->where('name', 'DINKES')->firstOrFail();
         $infraUser = User::query()->where('name', 'INFRASTRUKTUR TEKNOLOGI')->firstOrFail();
         $sandiUser = User::query()->where('name', 'PERSANDIAN')->firstOrFail();
@@ -159,6 +170,9 @@ class PortalHelpdeskTest extends TestCase
             'department_id' => $operator->department_id,
             'urgency' => Ticket::PRIORITY_MEDIUM,
             'description' => 'Tiket masuk ke Infra padahal harusnya ke Persandian.',
+            'attachments' => [
+                UploadedFile::fake()->create('lampiran-handover.pdf', 80, 'application/pdf'),
+            ],
         ])->assertRedirect();
 
         $ticket = Ticket::query()->where('title', 'Uji Handover Salah Kategori')->firstOrFail();
@@ -186,5 +200,57 @@ class PortalHelpdeskTest extends TestCase
             'assignment_type' => 'reassigned',
             'is_current' => true,
         ]);
+    }
+
+    public function test_ticket_create_locks_requester_department_to_authenticated_user_and_ignores_spoofed_department_id(): void
+    {
+        Storage::fake('local');
+        $bappendaUser = User::query()->where('name', 'BAPPENDA')->firstOrFail();
+        $otherDepartment = Department::query()->where('id', '!=', $bappendaUser->department_id)->firstOrFail();
+        $category = Category::query()->where('slug', 'domain-bogorkab')->firstOrFail();
+
+        $this->actingAs($bappendaUser, 'pegawai');
+
+        $createPage = $this->get(route('pegawai.tickets.create'));
+        $createPage->assertOk();
+        $createPage->assertSee('data-locked-department', false);
+        $createPage->assertSee('BAPPENDA');
+        $createPage->assertDontSee('name="department_id"', false);
+
+        $storeResponse = $this->post(route('pegawai.tickets.store'), [
+            'title' => 'Pengajuan Subdomain pajak.bogorkab.go.id',
+            'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+            'category_id' => $category->id,
+            'department_id' => $otherDepartment->id,
+            'urgency' => Ticket::PRIORITY_MEDIUM,
+            'description' => 'Memastikan instansi pemohon tetap terkunci ke akun BAPPENDA yang login.',
+            'attachments' => [
+                UploadedFile::fake()->create('sk-bappenda.pdf', 100, 'application/pdf'),
+            ],
+        ]);
+
+        $ticket = Ticket::query()->where('title', 'Pengajuan Subdomain pajak.bogorkab.go.id')->firstOrFail();
+        $storeResponse->assertRedirect(route('pegawai.tickets.show', $ticket));
+        $this->assertSame($bappendaUser->department_id, $ticket->department_id);
+        $this->assertNotSame($otherDepartment->id, $ticket->department_id);
+    }
+
+    public function test_ticket_create_requires_at_least_one_supporting_attachment(): void
+    {
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $category = Category::query()->where('slug', 'domain-bogorkab')->firstOrFail();
+
+        $this->actingAs($operator, 'pegawai');
+
+        $response = $this->from(route('pegawai.tickets.create'))->post(route('pegawai.tickets.store'), [
+            'title' => 'Pengajuan Tanpa Lampiran Dokumen',
+            'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+            'category_id' => $category->id,
+            'urgency' => Ticket::PRIORITY_MEDIUM,
+            'description' => 'Mencoba kirim tiket tanpa melampirkan dokumen pendukung sama sekali.',
+        ]);
+
+        $response->assertRedirect(route('pegawai.tickets.create'));
+        $response->assertSessionHasErrors(['attachments']);
     }
 }

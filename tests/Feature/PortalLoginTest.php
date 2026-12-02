@@ -19,6 +19,10 @@ class PortalLoginTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('data-portal-login-form', false);
+        $response->assertSee('data-portal-combobox', false);
+        $response->assertSee('data-portal-combobox-trigger', false);
+        $response->assertSee('data-portal-combobox-panel', false);
+        $response->assertSee('data-portal-combobox-list', false);
         $response->assertSee('id="portal-login-instansi"', false);
         $response->assertSee('id="portal-login-password"', false);
         $response->assertSee('id="portal-login-captcha"', false);

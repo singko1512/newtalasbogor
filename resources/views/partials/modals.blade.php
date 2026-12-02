@@ -159,6 +159,17 @@
     }
     $initialRoleConfig = $loginOptionsData[$initialPortalRole] ?? ['placeholder' => '--- PILIH ---', 'options' => []];
     $initialSelectedInstansi = (string) old('instansi', '');
+    $initialSelectedMatch = collect($initialRoleConfig['options'] ?? [])->firstWhere('value', $initialSelectedInstansi);
+    $initialPlaceholderLabel = match ($initialPortalRole) {
+        'skpd' => 'Pilih SKPD / Perangkat Daerah...',
+        'kec' => 'Pilih Wilayah Kecamatan...',
+        'desa' => 'Pilih Pemerintah Desa...',
+        'admin' => 'Pilih Bidang Pengelola...',
+        default => 'Pilih Instansi...',
+    };
+    $initialSelectedLabel = is_array($initialSelectedMatch)
+        ? (string) ($initialSelectedMatch['label'] ?? $initialPlaceholderLabel)
+        : $initialPlaceholderLabel;
 @endphp
 <div id="modal-akses-portal"
      data-modal="portal"
@@ -303,7 +314,7 @@
                     </div>
 
                     @if (session('portal_status'))
-                        <div role="status" class="mt-3 rounded-lg border border-[#1b4332]/30 bg-[#edf2ed] px-3.5 py-2.5 text-xs font-medium text-[#10231b]">
+                        <div data-portal-status-banner role="status" class="mt-3 rounded-lg border border-[#1b4332]/30 bg-[#edf2ed] px-3.5 py-2.5 text-xs font-medium text-[#10231b] transition-opacity duration-300">
                             {{ session('portal_status') }}
                         </div>
                     @endif
@@ -325,7 +336,7 @@
 
                         <div>
                             <div class="flex items-center justify-between gap-2">
-                                <label for="portal-login-instansi"
+                                <label for="portal-login-instansi-trigger"
                                        data-portal-instansi-label
                                        class="block text-xs font-semibold text-[#10231b]">
                                     Instansi / Unit Pengelola
@@ -335,28 +346,78 @@
                                 </span>
                             </div>
 
-                            <div class="relative mt-1.5">
-                                <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#3f5249]" aria-hidden="true"></i>
-                                <input type="search"
-                                       id="portal-login-filter"
-                                       data-portal-instansi-filter
-                                       placeholder="Cari nama instansi atau desa..."
-                                       autocomplete="off"
-                                       class="min-h-[38px] w-full rounded-t-lg border border-b-0 border-[#cfd9d2] bg-white pr-3 pl-8 text-xs text-[#10231b] placeholder:text-[#6b7d73] focus:border-[#1b4332] focus:outline-none">
-                            </div>
+                            <div class="relative mt-1.5" data-portal-combobox data-open="false">
+                                <select id="portal-login-instansi"
+                                        name="instansi"
+                                        data-portal-instansi-select
+                                        tabindex="-1"
+                                        aria-hidden="true"
+                                        class="sr-only">
+                                    <option value="0">{{ $initialRoleConfig['placeholder'] ?? '--- PILIH ---' }}</option>
+                                    @foreach ($initialRoleConfig['options'] ?? [] as $option)
+                                        <option value="{{ $option['value'] }}" {{ $initialSelectedInstansi === $option['value'] ? 'selected' : '' }}>
+                                            {{ $option['label'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
 
-                            <select id="portal-login-instansi"
-                                    name="instansi"
-                                    data-portal-instansi-select
-                                    required
-                                    class="min-h-[44px] w-full rounded-b-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm font-medium text-[#10231b] focus:border-[#1b4332] focus:outline-2 focus:outline-offset-0 focus:outline-[#1b4332]">
-                                <option value="0">{{ $initialRoleConfig['placeholder'] ?? '--- PILIH ---' }}</option>
-                                @foreach ($initialRoleConfig['options'] ?? [] as $option)
-                                    <option value="{{ $option['value'] }}" {{ $initialSelectedInstansi === $option['value'] ? 'selected' : '' }}>
-                                        {{ $option['label'] }}
-                                    </option>
-                                @endforeach
-                            </select>
+                                <div class="group flex min-h-[46px] w-full items-center rounded-xl border border-[#c5d2ca] bg-white shadow-[0_1px_2px_rgba(16,35,27,0.05)] transition-all duration-150 hover:border-[#1b4332]/65 hover:bg-[#fcfdfc] focus-within:border-[#1b4332] focus-within:ring-2 focus-within:ring-[#1b4332]/15"
+                                     data-portal-combobox-control>
+                                    <button type="button"
+                                            id="portal-login-instansi-trigger"
+                                            data-portal-combobox-trigger
+                                            aria-haspopup="listbox"
+                                            aria-expanded="false"
+                                            aria-controls="portal-login-instansi-listbox"
+                                            class="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 px-2.5 py-2 text-left focus:outline-none">
+                                        <span class="flex min-w-0 flex-1 items-center gap-2.5">
+                                            <span data-portal-combobox-icon
+                                                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors {{ is_array($initialSelectedMatch) ? 'bg-[#1b4332] text-white' : 'bg-[#edf2ed] text-[#1b4332]' }}">
+                                                @foreach (['skpd' => 'landmark', 'kec' => 'building', 'desa' => 'house', 'admin' => 'users'] as $iconRoleKey => $iconName)
+                                                    <i data-lucide="{{ $iconName }}"
+                                                       data-portal-combobox-role-icon="{{ $iconRoleKey }}"
+                                                       class="{{ $initialPortalRole === $iconRoleKey ? '' : 'hidden ' }}h-3.5 w-3.5 shrink-0"
+                                                       aria-hidden="true"></i>
+                                                @endforeach
+                                            </span>
+                                            <span data-portal-combobox-label
+                                                  class="truncate text-sm {{ is_array($initialSelectedMatch) ? 'font-semibold text-[#10231b]' : 'font-medium text-[#55685e]' }}">
+                                                {{ $initialSelectedLabel }}
+                                            </span>
+                                        </span>
+                                        <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f3f6f4] text-[#3f5249] transition-colors group-hover:bg-[#edf2ed] group-hover:text-[#1b4332]">
+                                            <i data-lucide="chevron-down" data-portal-combobox-chevron class="h-4 w-4 shrink-0 transition-transform duration-150" aria-hidden="true"></i>
+                                        </span>
+                                    </button>
+
+                                    <button type="button"
+                                            data-portal-combobox-clear
+                                            aria-label="Hapus pilihan instansi"
+                                            class="{{ is_array($initialSelectedMatch) ? 'inline-flex' : 'hidden' }} mr-2 h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#3f5249] transition-colors hover:bg-[#edf2ed] hover:text-[#10231b]">
+                                        <i data-lucide="x" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+
+                                <div data-portal-combobox-panel
+                                     class="absolute right-0 left-0 z-30 mt-2 hidden overflow-hidden rounded-xl border border-[#b9c8be] bg-white shadow-[0_20px_42px_-14px_rgba(16,35,27,0.3)]">
+                                    <div class="border-b border-[#e5ebe6] bg-[#f6f8f6] p-2.5">
+                                        <div class="relative">
+                                            <i data-lucide="search" class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#3f5249]" aria-hidden="true"></i>
+                                            <input type="search"
+                                                   id="portal-login-filter"
+                                                   data-portal-instansi-filter
+                                                   placeholder="Ketik nama instansi atau desa..."
+                                                   autocomplete="off"
+                                                   aria-label="Cari nama instansi atau desa"
+                                                   class="min-h-[38px] w-full rounded-lg border border-[#cfd9d2] bg-white pr-3 pl-9 text-xs text-[#10231b] placeholder:text-[#6b7d73] focus:border-[#1b4332] focus:outline-none">
+                                        </div>
+                                    </div>
+                                    <ul id="portal-login-instansi-listbox"
+                                        role="listbox"
+                                        data-portal-combobox-list
+                                        class="max-h-56 space-y-0.5 overflow-y-auto overscroll-contain p-1.5 text-sm"></ul>
+                                </div>
+                            </div>
                         </div>
 
                         <div>
