@@ -68,9 +68,29 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. Dynamic Subcategory Loader on Create Ticket Form
     const categorySelect = document.getElementById('ticket-category-select');
     const subcategorySelect = document.getElementById('ticket-subcategory-select');
+    const routingHint = document.getElementById('ticket-routing-hint');
+    const routingUnitEl = routingHint ? routingHint.querySelector('[data-routing-unit]') : null;
+
+    const updateRoutingHint = () => {
+        if (!routingHint || !routingUnitEl || !categorySelect) return;
+        const selectedSub = subcategorySelect?.options[subcategorySelect.selectedIndex];
+        const subSpecialty = selectedSub?.getAttribute('data-specialty');
+        const selectedCat = categorySelect.options[categorySelect.selectedIndex];
+        const catUnit = selectedCat?.getAttribute('data-default-unit');
+        const target = subSpecialty || catUnit || '';
+
+        if (categorySelect.value && target) {
+            routingUnitEl.textContent = target;
+            routingHint.classList.remove('hidden');
+        } else {
+            routingHint.classList.add('hidden');
+        }
+    };
+
     if (categorySelect && subcategorySelect) {
         const loadSubcategories = async (categoryId, preselectedId = '') => {
             subcategorySelect.innerHTML = '<option value="">Memuat subkategori...</option>';
+            updateRoutingHint();
             if (!categoryId) {
                 subcategorySelect.innerHTML = '<option value="">-- Pilih Kategori Terlebih Dahulu --</option>';
                 return;
@@ -86,11 +106,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     const option = document.createElement('option');
                     option.value = String(sub.id);
                     option.textContent = sub.name;
+                    if (sub.default_specialty) {
+                        option.setAttribute('data-specialty', sub.default_specialty);
+                    }
                     if (String(sub.id) === String(preselectedId)) {
                         option.selected = true;
                     }
                     subcategorySelect.appendChild(option);
                 });
+                updateRoutingHint();
             } catch {
                 subcategorySelect.innerHTML = '<option value="">-- Gagal memuat subkategori --</option>';
             }
@@ -100,10 +124,14 @@ document.addEventListener('DOMContentLoaded', () => {
             loadSubcategories(e.target.value);
         });
 
+        subcategorySelect.addEventListener('change', updateRoutingHint);
+
         const initialCategory = categorySelect.value;
         const initialSubcategory = subcategorySelect.getAttribute('data-selected') || '';
         if (initialCategory) {
             loadSubcategories(initialCategory, initialSubcategory);
+        } else {
+            updateRoutingHint();
         }
     }
 

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Category;
 use App\Models\Rating;
+use App\Models\Subcategory;
 use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\TicketAssignment;
@@ -28,7 +30,12 @@ class TicketWorkflowService
      */
     public function createTicket(User $requester, array $data, array $uploadedFiles = [], ?string $ipAddress = null): Ticket
     {
-        $ticket = DB::transaction(function () use ($requester, $data, $uploadedFiles, $ipAddress): Ticket {
+        $targetTechnician = $this->resolveTargetTechnician(
+            (int) $data['category_id'],
+            isset($data['subcategory_id']) && $data['subcategory_id'] !== '' ? (int) $data['subcategory_id'] : null,
+        );
+
+        $ticket = DB::transaction(function () use ($requester, $data, $uploadedFiles, $ipAddress, $targetTechnician): Ticket {
             $now = now();
             $priority = $data['urgency'];
             $dueDates = $this->slaCalculator->calculateDueDates($priority, $now);
@@ -39,12 +46,13 @@ class TicketWorkflowService
                 'department_id' => $data['department_id'],
                 'category_id' => $data['category_id'],
                 'subcategory_id' => $data['subcategory_id'] ?? null,
+                'assigned_technician_id' => $targetTechnician?->id,
                 'title' => $data['title'],
                 'ticket_type' => $data['ticket_type'],
                 'location_detail' => $data['location_detail'] ?? null,
                 'urgency' => $data['urgency'],
                 'priority' => $priority,
-                'status' => Ticket::STATUS_OPEN,
+                'status' => $targetTechnician ? Ticket::STATUS_ASSIGNED : Ticket::STATUS_OPEN,
                 'description' => $data['description'],
                 'is_verified' => false,
                 'response_due_at' => $dueDates['response_due_at'],
@@ -64,6 +72,29 @@ class TicketWorkflowService
                 $ipAddress
             );
 
+            if ($targetTechnician) {
+                TicketAssignment::query()->create([
+                    'ticket_id' => $ticket->id,
+                    'technician_id' => $targetTechnician->id,
+                    'assigned_by' => $requester->id,
+                    'assignment_type' => 'auto',
+                    'notes' => "Penugasan otomatis sesuai kategori layanan ({$targetTechnician->specialty}).",
+                    'assigned_at' => $now,
+                    'is_current' => true,
+                ]);
+
+                $this->recordHistory(
+                    $ticket,
+                    $requester,
+                    'assigned',
+                    'assigned_technician_id',
+                    null,
+                    (string) $targetTechnician->id,
+                    "Tiket otomatis ditugaskan ke {$targetTechnician->user->name} ({$targetTechnician->specialty}).",
+                    $ipAddress
+                );
+            }
+
             return $ticket;
         });
 
@@ -71,17 +102,31 @@ class TicketWorkflowService
             $requester,
             'ticket_created',
             "Tiket {$ticket->ticket_number} Berhasil Dibuat",
-            "Laporan \"{$ticket->title}\" telah masuk ke antrean Helpdesk Kominfo.",
+            $targetTechnician
+                ? "Laporan \"{$ticket->title}\" telah otomatis diteruskan ke bidang {$targetTechnician->user->name}."
+                : "Laporan \"{$ticket->title}\" telah masuk ke antrean Helpdesk Kominfo.",
             $ticket,
             route('pegawai.tickets.show', $ticket)
         );
+
+        if ($targetTechnician?->user) {
+            $this->notifications->notifyUser(
+                $targetTechnician->user,
+                'ticket_assigned',
+                "Tugas Baru Bidang: {$ticket->ticket_number}",
+                "{$requester->name} mengajukan tiket \"{$ticket->title}\" yang otomatis masuk ke bidang Anda.",
+                $ticket,
+                route('staff.tickets.show', $ticket)
+            );
+        }
 
         $this->notifications->notifyStaff(
             'new_ticket',
             "Tiket Baru: {$ticket->ticket_number}",
             "{$requester->name} mengajukan tiket \"{$ticket->title}\".",
             $ticket,
-            route('staff.tickets.show', $ticket)
+            route('staff.tickets.show', $ticket),
+            excludeUserId: $targetTechnician?->user_id
         );
 
         if (in_array($ticket->priority, [Ticket::PRIORITY_HIGH, Ticket::PRIORITY_CRITICAL], true)) {
@@ -95,6 +140,43 @@ class TicketWorkflowService
         }
 
         return $ticket;
+    }
+
+    /**
+     * Tentukan admin bidang pengelola otomatis berdasarkan subkategori atau kategori layanan.
+     */
+    private function resolveTargetTechnician(int $categoryId, ?int $subcategoryId = null): ?Technician
+    {
+        $specialty = null;
+
+        if ($subcategoryId !== null) {
+            $specialty = Subcategory::query()->find($subcategoryId)?->default_specialty;
+        }
+
+        if (! $specialty) {
+            $category = Category::query()->with(['subcategories' => fn ($q) => $q->active()->orderBy('id')])->find($categoryId);
+            if ($category) {
+                $specialty = match ($category->slug) {
+                    'email-bogorkab', 'perubahan-operator', 'reset-password' => 'Aplikasi Informatika',
+                    'domain-bogorkab', 'domain-desa-id', 'domain-hosting', 'setting-domain', 'pemulihan-website' => 'Infrastruktur & Jaringan',
+                    'va-pentest' => 'Keamanan Informasi & Persandian',
+                    default => $category->subcategories->first()?->default_specialty,
+                };
+            }
+        }
+
+        if (! $specialty) {
+            return null;
+        }
+
+        return Technician::query()
+            ->available()
+            ->with('user')
+            ->where('specialty', $specialty)
+            ->withCount('activeTickets')
+            ->orderBy('active_tickets_count')
+            ->orderBy('id')
+            ->first();
     }
 
     public function verifyTicket(Ticket $ticket, User $staff, ?string $priority = null, ?string $notes = null, ?string $ipAddress = null): Ticket

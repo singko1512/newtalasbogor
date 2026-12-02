@@ -52,7 +52,14 @@
                                     class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- Pilih Kategori --</option>
                                     @foreach ($categories as $category)
-                                        <option value="{{ $category->id }}" @selected($selectedCatId == $category->id)>{{ $category->name }}</option>
+                                        @php
+                                            $defaultUnit = match ($category->slug) {
+                                                'email-bogorkab', 'perubahan-operator', 'reset-password' => 'Aplikasi Informatika',
+                                                'va-pentest' => 'Persandian & Keamanan Informasi',
+                                                default => 'Infrastruktur & Jaringan',
+                                            };
+                                        @endphp
+                                        <option value="{{ $category->id }}" data-default-unit="{{ $defaultUnit }}" @selected($selectedCatId == $category->id)>{{ $category->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -65,6 +72,10 @@
                                 </select>
                             </div>
                         </div>
+
+                        <p id="ticket-routing-hint" class="hidden rounded-lg border border-[#1b4332]/20 bg-[#edf2ed]/70 px-3.5 py-2 text-xs text-[#10231b]">
+                            Otomatis ditujukan ke bidang: <strong data-routing-unit class="font-bold text-[#1b4332]"></strong>
+                        </p>
                     </div>
 
                     <!-- Section 2: Rincian Layanan -->

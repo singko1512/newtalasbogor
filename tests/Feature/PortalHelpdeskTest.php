@@ -97,4 +97,49 @@ class PortalHelpdeskTest extends TestCase
         $this->get(route('staff.reports.export.excel'))
             ->assertOk();
     }
+
+    public function test_creating_ticket_auto_assigns_to_matching_diskominfo_admin_by_category_and_subcategory(): void
+    {
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $department = Department::query()->findOrFail($operator->department_id);
+
+        $this->actingAs($operator, 'pegawai');
+
+        $cases = [
+            ['slug' => 'domain-bogorkab', 'sub' => null, 'expected_admin' => 'INFRASTRUKTUR TEKNOLOGI'],
+            ['slug' => 'email-bogorkab', 'sub' => null, 'expected_admin' => 'APLIKASI INFORMATIKA'],
+            ['slug' => 'va-pentest', 'sub' => null, 'expected_admin' => 'PERSANDIAN'],
+            ['slug' => 'pemulihan-website', 'sub' => 'pemulihan-insiden', 'expected_admin' => 'PERSANDIAN'],
+        ];
+
+        foreach ($cases as $idx => $case) {
+            $category = Category::query()->where('slug', $case['slug'])->firstOrFail();
+            $subId = $case['sub']
+                ? $category->subcategories()->where('slug', $case['sub'])->value('id')
+                : null;
+
+            $title = "Uji Auto Routing #{$idx} {$case['slug']}";
+
+            $this->post(route('pegawai.tickets.store'), [
+                'title' => $title,
+                'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+                'category_id' => $category->id,
+                'subcategory_id' => $subId,
+                'department_id' => $department->id,
+                'urgency' => Ticket::PRIORITY_MEDIUM,
+                'description' => 'Pengujian penugasan otomatis ke admin bidang.',
+            ])->assertRedirect();
+
+            $ticket = Ticket::query()->where('title', $title)->with('assignedTechnician.user')->firstOrFail();
+
+            $this->assertSame(Ticket::STATUS_ASSIGNED, $ticket->status);
+            $this->assertSame($case['expected_admin'], $ticket->assignedTechnician?->user?->name);
+            $this->assertDatabaseHas('ticket_assignments', [
+                'ticket_id' => $ticket->id,
+                'technician_id' => $ticket->assigned_technician_id,
+                'assignment_type' => 'auto',
+                'is_current' => true,
+            ]);
+        }
+    }
 }
