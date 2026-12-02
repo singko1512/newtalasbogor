@@ -142,4 +142,49 @@ class PortalHelpdeskTest extends TestCase
             ]);
         }
     }
+
+    public function test_assigned_admin_can_handover_ticket_and_dropdown_excludes_logged_in_admin(): void
+    {
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $infraUser = User::query()->where('name', 'INFRASTRUKTUR TEKNOLOGI')->firstOrFail();
+        $sandiUser = User::query()->where('name', 'PERSANDIAN')->firstOrFail();
+        $aptikaUser = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+        $category = Category::query()->where('slug', 'domain-bogorkab')->firstOrFail();
+
+        $this->actingAs($operator, 'pegawai');
+        $this->post(route('pegawai.tickets.store'), [
+            'title' => 'Uji Handover Salah Kategori',
+            'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+            'category_id' => $category->id,
+            'department_id' => $operator->department_id,
+            'urgency' => Ticket::PRIORITY_MEDIUM,
+            'description' => 'Tiket masuk ke Infra padahal harusnya ke Persandian.',
+        ])->assertRedirect();
+
+        $ticket = Ticket::query()->where('title', 'Uji Handover Salah Kategori')->firstOrFail();
+        $this->assertSame($infraUser->technician->id, $ticket->assigned_technician_id);
+
+        // Login sebagai INFRASTRUKTUR TEKNOLOGI: dropdown hanya menampilkan 2 bidang lain (APTIKA & PERSANDIAN)
+        $this->actingAs($infraUser, 'staff');
+        $showHtml = $this->get(route('staff.tickets.show', $ticket))->assertOk()->getContent();
+        $this->assertIsString($showHtml);
+        $this->assertStringContainsString('<option value="'.$aptikaUser->technician->id.'">', $showHtml);
+        $this->assertStringContainsString('<option value="'.$sandiUser->technician->id.'">', $showHtml);
+        $this->assertStringNotContainsString('<option value="'.$infraUser->technician->id.'">', $showHtml);
+
+        // INFRASTRUKTUR TEKNOLOGI mengalihkan (handover) tiket ke PERSANDIAN
+        $this->post(route('staff.tickets.assign', $ticket), [
+            'technician_id' => $sandiUser->technician->id,
+            'notes' => 'Pemohon salah pilih kategori, diteruskan ke Persandian.',
+        ])->assertRedirect();
+
+        $ticket->refresh();
+        $this->assertSame($sandiUser->technician->id, $ticket->assigned_technician_id);
+        $this->assertDatabaseHas('ticket_assignments', [
+            'ticket_id' => $ticket->id,
+            'technician_id' => $sandiUser->technician->id,
+            'assignment_type' => 'reassigned',
+            'is_current' => true,
+        ]);
+    }
 }

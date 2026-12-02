@@ -94,8 +94,10 @@
 
                 <div class="divide-y divide-slate-200/80">
                     @forelse ($ticket->replies as $reply)
-                        @php($isInternal = $reply->is_internal_note)
-                        @php($byStaff = $reply->author?->isStaff())
+                        @php
+                            $isInternal = $reply->is_internal_note;
+                            $byStaff = $reply->author?->isStaff();
+                        @endphp
                         <div class="p-5 sm:px-6 {{ $isInternal ? 'border-l-[3px] border-l-amber-500 bg-amber-50/45' : ($byStaff ? 'border-l-[3px] border-l-[#1b4332] bg-blue-50/25' : 'bg-white') }}">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex items-center gap-2.5">
@@ -206,7 +208,9 @@
                     </form>
                 @endif
 
-                @php($pct = $ticket->slaProgressPercent())
+                @php
+                    $pct = $ticket->slaProgressPercent();
+                @endphp
                 <div class="mt-4 border-t border-slate-100 pt-3.5">
                     <div class="flex items-center justify-between text-[11px]">
                         <span class="font-medium text-[#3f5249]">Durasi SLA Berjalan</span>
@@ -219,9 +223,18 @@
                 </div>
             </div>
 
-            <!-- Technician Assignment -->
+            <!-- Technician Assignment & Handover -->
+            @php
+                $isCurrentAssignee = $myTechnician && $ticket->assigned_technician_id === $myTechnician->id;
+                $canHandover = $isSupervisor || is_null($ticket->assigned_technician_id) || $isCurrentAssignee;
+                $handoverTechnicians = $technicians->reject(
+                    fn ($tech) => $tech->user_id === $currentUser->id || $tech->id === $ticket->assigned_technician_id
+                );
+            @endphp
             <div class="rounded-xl border border-[#d6ded7] bg-white shadow-[0_1px_2px_rgba(16,35,27,0.04)] border-t-[3px] border-t-[#1b4332] p-5">
-                <h3 class="text-xs font-bold text-[#3f5249]">Penugasan Pegawai Diskominfo</h3>
+                <h3 class="text-xs font-bold text-[#3f5249]">
+                    {{ $ticket->assignedTechnician ? 'Pengalihan / Handover Tugas' : 'Penugasan Pegawai Diskominfo' }}
+                </h3>
                 @if ($ticket->assignedTechnician)
                     <div class="mt-3 flex items-center gap-3 rounded-xl border border-[#d6ded7] bg-[#f8faf8] p-3 text-xs">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1b4332] text-xs font-bold text-white">
@@ -237,28 +250,30 @@
                     </div>
                 @endif
 
-                @if ($isSupervisor || is_null($ticket->assigned_technician_id))
+                @if ($canHandover && $handoverTechnicians->isNotEmpty())
                     <form method="POST" action="{{ route('staff.tickets.assign', $ticket) }}" class="mt-3 space-y-2.5">
                         @csrf
                         <select name="technician_id" required class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs shadow-2xs">
-                            <option value="">-- Pilih Pegawai Bidang --</option>
-                            @foreach ($technicians as $tech)
-                                <option value="{{ $tech->id }}" @selected($ticket->assigned_technician_id === $tech->id)>
+                            <option value="">-- {{ $ticket->assignedTechnician ? 'Alihkan ke Bidang Lain' : 'Pilih Bidang Tujuan' }} --</option>
+                            @foreach ($handoverTechnicians as $tech)
+                                <option value="{{ $tech->id }}">
                                     {{ $tech->user->name }} — {{ $tech->specialty }} ({{ $tech->active_tickets_count }})
                                 </option>
                             @endforeach
                         </select>
-                        <input type="text" name="notes" placeholder="Catatan penugasan (opsional)" class="block w-full rounded-lg border border-[#cfd9d2] px-3 py-2 text-xs shadow-2xs">
+                        <input type="text" name="notes" placeholder="{{ $ticket->assignedTechnician ? 'Alasan pengalihan tugas (opsional)' : 'Catatan penugasan (opsional)' }}" class="block w-full rounded-lg border border-[#cfd9d2] px-3 py-2 text-xs shadow-2xs">
                         <button type="submit" class="w-full rounded-lg bg-[#1b4332] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#143325] cursor-pointer">
-                            {{ $ticket->assignedTechnician ? 'Alihkan Tugas' : 'Tugaskan Pegawai' }}
+                            {{ $ticket->assignedTechnician ? 'Alihkan Tugas' : 'Tugaskan Bidang' }}
                         </button>
                     </form>
-                @elseif ($myTechnician && $ticket->assigned_technician_id !== $myTechnician->id)
+                @endif
+
+                @if ($myTechnician && $ticket->assigned_technician_id !== $myTechnician->id)
                     <form method="POST" action="{{ route('staff.tickets.assign', $ticket) }}" class="mt-3">
                         @csrf
                         <input type="hidden" name="technician_id" value="{{ $myTechnician->id }}">
                         <button type="submit" class="w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs font-semibold text-[#10231b] hover:bg-slate-50 cursor-pointer">
-                            Ambil Alih Penanganan ke Saya
+                            Ambil Alih ke Bidang Saya
                         </button>
                     </form>
                 @endif
@@ -269,7 +284,7 @@
                         @foreach ($ticket->assignments as $assign)
                             <div class="text-[11px] text-[#3f5249]">
                                 <span class="font-semibold text-slate-800">{{ $assign->technician?->user?->name }}</span>
-                                &middot; {{ $assign->assignment_type === 'reassigned' ? 'Alih tugas' : 'Awal' }}
+                                &middot; {{ $assign->assignment_type === 'reassigned' ? 'Alih tugas' : ($assign->assignment_type === 'auto' ? 'Otomatis' : 'Awal') }}
                                 <p class="text-slate-400 tabular-nums">{{ $assign->assigned_at?->translatedFormat('d M Y, H:i') }} ({{ $assign->assigner?->name }})</p>
                             </div>
                         @endforeach

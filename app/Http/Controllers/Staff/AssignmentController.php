@@ -65,13 +65,21 @@ class AssignmentController extends Controller
             return back()->withErrors(['technician_id' => 'Teknisi yang dipilih sedang tidak tersedia atau nonaktif.']);
         }
 
-        // Petugas can assign unassigned tickets or take over for themselves; full reassignment belongs to Supervisor.
-        $isReassigningToOther = ! is_null($ticket->assigned_technician_id)
-            && $ticket->assigned_technician_id !== $technician->id
-            && $technician->user_id !== $user->id;
+        if ($ticket->assigned_technician_id === $technician->id) {
+            return back()->withErrors(['technician_id' => 'Tiket saat ini sudah ditugaskan ke bidang tersebut.']);
+        }
 
-        if ($isReassigningToOther && ! $user->isSupervisor()) {
-            abort(403, 'Hanya Supervisor Helpdesk yang dapat mengalihkan penugasan ke teknisi lain.');
+        // Pengalihan tugas diperbolehkan untuk Supervisor, admin bidang yang sedang menangani tiket (handover salah kategori),
+        // tiket yang belum ditugaskan, atau saat admin mengambil alih tugas untuk bidangnya sendiri.
+        $isCurrentAssignee = $user->technician && $ticket->assigned_technician_id === $user->technician->id;
+        $isTakingOverForSelf = $technician->user_id === $user->id;
+        $canAssign = $user->isSupervisor()
+            || is_null($ticket->assigned_technician_id)
+            || $isCurrentAssignee
+            || $isTakingOverForSelf;
+
+        if (! $canAssign) {
+            abort(403, 'Anda tidak memiliki akses untuk mengalihkan tiket milik bidang lain.');
         }
 
         $workflow->assignTechnician(
