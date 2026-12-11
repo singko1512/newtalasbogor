@@ -28,9 +28,9 @@ class BerandaController extends Controller
     /** @var array<string, string> */
     private const SERVICE_FILTER_LABELS = [
         'semua' => 'Semua Layanan',
-        'domain' => 'Domain & Hosting',
-        'akses' => 'Email & Operator',
-        'keamanan' => 'Keamanan & Gangguan',
+        'domain' => 'Domain Resmi',
+        'aplikasi' => 'Website & Aplikasi',
+        'operasional' => 'Gangguan, Operator & Email',
     ];
 
     private const PER_PAGE = 10;
@@ -384,6 +384,7 @@ class BerandaController extends Controller
 
             $service['dokumen_sop'] = $dokumenSop;
             $service['has_dedicated_sop'] = (bool) ($service['has_dedicated_sop'] ?? ! empty($dokumenSop));
+            $service['is_spotlight'] = (bool) ($service['is_spotlight'] ?? false);
             $service['spans_two_cols'] = false;
 
             $resolvedServices[] = $service;
@@ -393,7 +394,7 @@ class BerandaController extends Controller
         $openColumn = 0;
         $serviceCount = count($resolvedServices);
         foreach ($resolvedServices as $index => $serviceItem) {
-            $isSpotlight = ! empty($serviceItem['sorotan_alur']);
+            $isSpotlight = (bool) ($serviceItem['is_spotlight'] ?? false);
             if ($isSpotlight) {
                 if ($openColumn === 1 && $index > 0) {
                     $resolvedServices[$index - 1]['spans_two_cols'] = true;

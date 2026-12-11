@@ -301,16 +301,11 @@
 
                 {{-- Kolom Kanan: Form Autentikasi Portal (SKPD / KEC / DESA / ADMIN + Password + Captcha) --}}
                 <div class="rounded-xl border border-[#d6ded7] bg-[#f8faf8] p-4 sm:p-5 lg:col-span-6">
-                    <div class="flex items-center justify-between gap-2 border-b border-[#e5ebe6] pb-3">
-                        <div>
-                            <p class="text-[11px] font-bold tracking-wide text-[#784f14] uppercase">Autentikasi Akun</p>
-                            <h3 data-portal-form-heading class="font-display text-base font-bold text-[#10231b]">
-                                Login Portal
-                            </h3>
-                        </div>
-                        <span data-portal-role-badge class="rounded-md border border-[#cfd9d2] bg-white px-2.5 py-1 text-[11px] font-bold uppercase text-[#1b4332]">
-                            {{ strtoupper($initialPortalRole) }}
-                        </span>
+                    <div class="border-b border-[#e5ebe6] pb-3">
+                        <p class="text-[11px] font-bold tracking-wide text-[#784f14] uppercase">Autentikasi Akun</p>
+                        <h3 data-portal-form-heading class="font-display text-base font-bold text-[#10231b]">
+                            Login Portal
+                        </h3>
                     </div>
 
                     @if (session('portal_status'))
@@ -335,16 +330,11 @@
                         <input type="hidden" name="role" value="{{ $initialPortalRole }}" data-portal-login-role-input>
 
                         <div>
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="portal-login-instansi-trigger"
-                                       data-portal-instansi-label
-                                       class="block text-xs font-semibold text-[#10231b]">
-                                    Instansi / Unit Pengelola
-                                </label>
-                                <span data-portal-instansi-count class="text-[11px] tabular-nums text-[#3f5249]">
-                                    {{ count($initialRoleConfig['options'] ?? []) }} pilihan
-                                </span>
-                            </div>
+                            <label for="portal-login-instansi-trigger"
+                                   data-portal-instansi-label
+                                   class="block text-xs font-semibold text-[#10231b]">
+                                Instansi / Unit Pengelola
+                            </label>
 
                             <div class="relative mt-1.5" data-portal-combobox data-open="false">
                                 <select id="portal-login-instansi"

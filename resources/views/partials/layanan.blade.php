@@ -36,7 +36,7 @@
                     Layanan TALAS BOGOR
                 </h2>
                 <p class="mt-2.5 text-sm leading-relaxed text-[#3f5249]">
-                    9 layanan digital Diskominfo Kabupaten Bogor untuk domain, hosting, email dinas, otorisasi operator, pengujian keamanan, dan pemulihan website.
+                    {{ count($layananUtama) }} layanan digital Diskominfo Kabupaten Bogor untuk siklus pengembangan aplikasi, layanan website, domain, hosting, email dinas, otorisasi operator, dan pemulihan gangguan.
                 </p>
 
                 <div class="mt-6 overflow-hidden rounded-xl border border-[#cfd9d2] bg-white">
@@ -95,7 +95,7 @@
                         @foreach ($layananUtama as $index => $item)
                             @php
                                 $filterGroup = $item['filter_group'] ?? 'domain';
-                                $hasHighlights = ! empty($item['sorotan_alur']);
+                                $hasHighlights = (bool) ($item['is_spotlight'] ?? false) && ! empty($item['sorotan_alur']);
                                 $spansTwoCols = ! empty($item['spans_two_cols']);
                                 $itemNumber = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
                             @endphp
@@ -118,7 +118,7 @@
                                                 <div class="min-w-0">
                                                     <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                                                         <span class="font-mono font-bold tracking-tight text-[#784f14]">
-                                                            {{ $itemNumber }} / Penanganan Gangguan
+                                                            {{ $itemNumber }} / {{ $item['kategori'] }}
                                                         </span>
                                                         <span class="text-[#c5d1c8]" aria-hidden="true">&middot;</span>
                                                         <span class="font-mono font-bold text-[#1b4332]">{{ $item['kode_sop'] }}</span>

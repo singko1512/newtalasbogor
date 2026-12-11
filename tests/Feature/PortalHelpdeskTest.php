@@ -115,7 +115,8 @@ class PortalHelpdeskTest extends TestCase
         $cases = [
             ['slug' => 'domain-bogorkab', 'sub' => null, 'expected_admin' => 'INFRASTRUKTUR TEKNOLOGI'],
             ['slug' => 'email-bogorkab', 'sub' => null, 'expected_admin' => 'APLIKASI INFORMATIKA'],
-            ['slug' => 'va-pentest', 'sub' => null, 'expected_admin' => 'PERSANDIAN'],
+            ['slug' => 'pengaktifan-domain', 'sub' => null, 'expected_admin' => 'PERSANDIAN'],
+            ['slug' => 'permohonan-website-aplikasi', 'sub' => 'permohonan-va-pentest', 'expected_admin' => 'PERSANDIAN'],
             ['slug' => 'pemulihan-website', 'sub' => 'pemulihan-insiden', 'expected_admin' => 'PERSANDIAN'],
         ];
 

@@ -2395,9 +2395,7 @@ function initPortalLoginForm() {
     const form = portalModal.querySelector('[data-portal-login-form]');
     const roleInput = portalModal.querySelector('[data-portal-login-role-input]');
     const headingEl = portalModal.querySelector('[data-portal-form-heading]');
-    const badgeEl = portalModal.querySelector('[data-portal-role-badge]');
     const instansiLabelEl = portalModal.querySelector('[data-portal-instansi-label]');
-    const instansiCountEl = portalModal.querySelector('[data-portal-instansi-count]');
     const comboboxEl = portalModal.querySelector('[data-portal-combobox]');
     const comboboxControl = portalModal.querySelector('[data-portal-combobox-control]');
     const comboboxTrigger = portalModal.querySelector('[data-portal-combobox-trigger]');
@@ -2565,12 +2563,6 @@ function initPortalLoginForm() {
         comboboxList.textContent = '';
         const currentSelected = selectEl.value || '0';
 
-        if (instansiCountEl) {
-            instansiCountEl.textContent = needle
-                ? `${visibleOptions.length} dari ${allOptions.length} pilihan`
-                : `${allOptions.length} pilihan`;
-        }
-
         if (visibleOptions.length === 0) {
             highlightedIndex = -1;
             const emptyItem = document.createElement('li');
@@ -2703,9 +2695,6 @@ function initPortalLoginForm() {
         const meta = roleMeta[roleKey] || roleMeta.skpd;
         if (headingEl) {
             headingEl.textContent = meta.heading;
-        }
-        if (badgeEl) {
-            badgeEl.textContent = meta.badge;
         }
         if (instansiLabelEl) {
             instansiLabelEl.textContent = meta.label;

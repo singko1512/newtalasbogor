@@ -157,9 +157,16 @@ class TicketWorkflowService
             $category = Category::query()->with(['subcategories' => fn ($q) => $q->active()->orderBy('id')])->find($categoryId);
             if ($category) {
                 $specialty = match ($category->slug) {
-                    'email-bogorkab', 'perubahan-operator', 'reset-password' => 'Aplikasi Informatika',
-                    'domain-bogorkab', 'domain-desa-id', 'domain-hosting', 'setting-domain', 'pemulihan-website' => 'Infrastruktur & Jaringan',
-                    'va-pentest' => 'Keamanan Informasi & Persandian',
+                    'siklus-pengembangan-aplikasi',
+                    'perubahan-website-aplikasi',
+                    'perubahan-operator',
+                    'email-bogorkab' => 'Aplikasi Informatika',
+                    'permohonan-website-aplikasi',
+                    'pemulihan-website',
+                    'domain-bogorkab',
+                    'domain-desa-id' => 'Infrastruktur & Jaringan',
+                    'penutupan-domain',
+                    'pengaktifan-domain' => 'Keamanan Informasi & Persandian',
                     default => $category->subcategories->first()?->default_specialty,
                 };
             }

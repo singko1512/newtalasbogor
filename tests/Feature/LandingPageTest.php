@@ -24,9 +24,18 @@ class LandingPageTest extends TestCase
         $response->assertSee('images/logo-pemkab-bogor.png');
         $response->assertSee('images/logo-diskominfo-bogorkab.png');
         $response->assertSee('images/hero-bogor.webp');
-        $response->assertSee('Permohonan Domain Bogorkab');
-        $response->assertSee('Perubahan Setting Domain');
-        $response->assertSee('Pemulihan Error Website');
+        $response->assertSee('Semua Layanan');
+        $response->assertSee('Menampilkan 10 layanan utama portal');
+        $response->assertSee('Standar Teknis Siklus Pengembangan Aplikasi');
+        $response->assertSee('Permohonan Layanan Website dan Aplikasi');
+        $response->assertSee('Pengembangan dan Perubahan Layanan Website dan Aplikasi');
+        $response->assertSee('Penanganan Gangguan dan Pemulihan Layanan Website dan Aplikasi');
+        $response->assertSee('Pendaftaran dan Perubahan Domain Bogorkab');
+        $response->assertSee('Pendaftaran Domain Desa.id');
+        $response->assertSee('Pendaftaran dan Perubahan Operator Website');
+        $response->assertSee('Pendaftaran dan Perubahan Email Bogorkab');
+        $response->assertSee('Penutupan Domain Bogorkab');
+        $response->assertSee('Pengaktifan Domain Bogorkab');
         $response->assertSee('239');
         $response->assertSee('195');
         $response->assertSee('100');
@@ -145,28 +154,16 @@ class LandingPageTest extends TestCase
             }
         }
 
-        $this->assertFalse($servicesPayload['reset-password']['has_dedicated_sop']);
-        $this->assertSame(['SOP 07'], collect($servicesPayload['reset-password']['dokumen_sop'])->pluck('kode')->all());
-
-        $this->assertFalse($servicesPayload['va-pentest']['has_dedicated_sop']);
+        $this->assertCount(10, $servicesPayload);
+        $this->assertTrue($servicesPayload['siklus-pengembangan-aplikasi']['has_dedicated_sop']);
+        $this->assertSame(['SOP 01'], collect($servicesPayload['siklus-pengembangan-aplikasi']['dokumen_sop'])->pluck('kode')->all());
         $this->assertSame(
-            ['SOP 01', 'SOP 10', 'SOP 02', 'SOP 03', 'SOP 04', 'SOP 09'],
-            collect($servicesPayload['va-pentest']['dokumen_sop'])->pluck('kode')->all(),
+            'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_05.pdf',
+            collect($servicesPayload['domain-bogorkab']['dokumen_sop'])->first()['url'] ?? null,
         );
-
-        $this->assertTrue($servicesPayload['setting-domain']['has_dedicated_sop']);
         $this->assertSame(
-            [
-                'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_05.pdf',
-                'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_09.pdf',
-                'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_10.pdf',
-            ],
-            collect($servicesPayload['setting-domain']['dokumen_sop'])->pluck('url')->all(),
-        );
-
-        $this->assertSame(
-            ['SOP 02', 'SOP 03', 'SOP 01'],
-            collect($servicesPayload['domain-hosting']['dokumen_sop'])->pluck('kode')->all(),
+            'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_10.pdf',
+            collect($servicesPayload['pengaktifan-domain']['dokumen_sop'])->first()['url'] ?? null,
         );
         $this->assertNotEmpty($servicesPayload['pemulihan-website']['alur']);
     }
@@ -281,8 +278,13 @@ class LandingPageTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('data-service-spotlight="true"', false);
-        $response->assertSee('data-service-spotlight="false"', false);
+        $html = $response->getContent();
+        $this->assertIsString($html);
+        $this->assertSame(10, preg_match_all('/<article\b[^>]*data-service-card[^>]*>/', $html, $matches));
+        foreach ($matches[0] as $cardTag) {
+            $this->assertStringContainsString('data-service-spotlight="false"', $cardTag);
+            $this->assertStringNotContainsString('md:col-span-2', $cardTag);
+        }
         $response->assertSee('<span>Login</span>', false);
         $response->assertDontSee('<span>login</span>', false);
         $response->assertSee('Komposisi 755 layanan: 416 Website desa.id (55,1%), 239 Aplikasi OPD (31,7%), dan 100 Website bogorkab.go.id (13,2%)');
@@ -293,7 +295,8 @@ class LandingPageTest extends TestCase
     {
         $services = config('talas.layanan_utama');
         $regular = $services[0];
-        $spotlight = $services[8];
+        $spotlight = collect($services)->firstWhere('slug', 'pemulihan-website');
+        $spotlight['is_spotlight'] = true;
         $secondRegular = $services[1];
 
         config(['talas.layanan_utama' => [$regular, $spotlight, $secondRegular]]);

@@ -73,7 +73,7 @@
                 <p class="text-xs text-[#3f5249]">Klik salah satu layanan di bawah untuk langsung mengisi formulir permohonan.</p>
             </div>
             <a href="{{ route('pegawai.tickets.create') }}" class="shrink-0 text-xs font-semibold text-[#1b4332] hover:underline">
-                Lihat semua 9 layanan &rarr;
+                Lihat semua 10 layanan &rarr;
             </a>
         </div>
 
@@ -85,8 +85,8 @@
                         <img src="{{ asset('images/icons/layanan/domain-bogorkab.svg') }}" alt="" class="h-10 w-10 shrink-0">
                         <svg class="h-4 w-4 text-[#6b7d73] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1b4332]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
                     </div>
-                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#1b4332]">Website Instansi (.bogorkab.go.id)</p>
-                    <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Buat alamat website baru atau ubah pengaturan website dinas/kecamatan.</p>
+                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#1b4332]">Pendaftaran dan Perubahan Domain Bogorkab</p>
+                    <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Buat alamat website baru atau ubah pengaturan DNS domain dinas/kecamatan.</p>
                 </div>
             </a>
 
@@ -97,20 +97,20 @@
                         <img src="{{ asset('images/icons/layanan/domain-desaid.svg') }}" alt="" class="h-10 w-10 shrink-0">
                         <svg class="h-4 w-4 text-[#6b7d73] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1b4332]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
                     </div>
-                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#1b4332]">Website Desa (.desa.id)</p>
+                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#1b4332]">Pendaftaran Domain Desa.id</p>
                     <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Daftar baru atau perpanjang alamat website resmi Pemerintah Desa.</p>
                 </div>
             </a>
 
-            <a href="{{ route('pegawai.tickets.create', ['category' => 'domain-hosting', 'type' => 'service_request']) }}"
+            <a href="{{ route('pegawai.tickets.create', ['category' => 'permohonan-website-aplikasi', 'type' => 'service_request']) }}"
                class="group flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-white p-5 transition hover:border-[#1b4332] hover:bg-[#fafaf7]">
                 <div>
                     <div class="flex items-start justify-between gap-2">
                         <img src="{{ asset('images/icons/layanan/domain-hosting.svg') }}" alt="" class="h-10 w-10 shrink-0">
                         <svg class="h-4 w-4 text-[#6b7d73] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1b4332]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
                     </div>
-                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#1b4332]">Hosting &amp; Email Dinas</p>
-                    <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Minta ruang server untuk aplikasi atau buat akun email resmi instansi.</p>
+                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#1b4332]">Permohonan Layanan Website dan Aplikasi</p>
+                    <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Ajukan layanan website/aplikasi baru, hosting Pusat Data, atau uji keamanan.</p>
                 </div>
             </a>
 
@@ -121,8 +121,8 @@
                         <img src="{{ asset('images/icons/layanan/pemulihan-website.svg') }}" alt="" class="h-10 w-10 shrink-0">
                         <svg class="h-4 w-4 text-[#6b7d73] transition-transform group-hover:translate-x-0.5 group-hover:text-[#784f14]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
                     </div>
-                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#784f14]">Lapor Website Error / Gangguan</p>
-                    <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Laporkan jika website tidak bisa diakses, bermasalah, atau butuh cek keamanan.</p>
+                    <p class="font-display mt-3.5 text-sm font-bold text-[#10231b] group-hover:text-[#784f14]">Penanganan Gangguan dan Pemulihan Layanan</p>
+                    <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">Laporkan jika website tidak bisa diakses, bermasalah, atau butuh pemulihan.</p>
                 </div>
             </a>
         </div>

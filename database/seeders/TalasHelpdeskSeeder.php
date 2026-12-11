@@ -129,101 +129,116 @@ class TalasHelpdeskSeeder extends Seeder
             }
         }
 
-        // Seed Katalog 9 Layanan TALAS BOGOR
+        // Seed Katalog 10 Layanan TALAS BOGOR (Judul sesuai 10 SOP Resmi tanpa prefiks SOP)
         $catalog = [
             [
-                'name' => 'Permohonan Domain bogorkab.go.id',
-                'slug' => 'domain-bogorkab',
-                'description' => 'Pendaftaran subdomain resmi *.bogorkab.go.id untuk SKPD, Kecamatan, dan Unit Kerja.',
-                'icon' => 'globe',
+                'name' => 'Standar Teknis Siklus Pengembangan Aplikasi',
+                'slug' => 'siklus-pengembangan-aplikasi',
+                'description' => 'Acuan standar dokumentasi SKPL, Design System, pengujian fungsional/keamanan, dan User Manual aplikasi daerah.',
+                'icon' => 'file-text',
                 'sort_order' => 1,
                 'subs' => [
-                    ['name' => 'Domain Baru SKPD / Unit Kerja', 'slug' => 'domain-baru-skpd', 'specialty' => 'Infrastruktur & Jaringan'],
-                    ['name' => 'Domain Resmi Kecamatan', 'slug' => 'domain-kecamatan', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Konsultasi Dokumen SKPL & Design System', 'slug' => 'konsultasi-skpl', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Penilaian Kelaikan Rilis Aplikasi', 'slug' => 'penilaian-kelaikan-rilis', 'specialty' => 'Aplikasi Informatika'],
                 ],
             ],
             [
-                'name' => 'Permohonan Domain desa.id',
-                'slug' => 'domain-desa-id',
-                'description' => 'Fasilitasi pendaftaran dan aktivasi domain resmi *.desa.id untuk Pemerintah Desa.',
-                'icon' => 'landmark',
+                'name' => 'Permohonan Layanan Website dan Aplikasi',
+                'slug' => 'permohonan-website-aplikasi',
+                'description' => 'Pengajuan pembuatan website/aplikasi baru beserta penyediaan domain dan alokasi server hosting Pusat Data.',
+                'icon' => 'server',
                 'sort_order' => 2,
                 'subs' => [
-                    ['name' => 'Registrasi Domain desa.id Baru', 'slug' => 'registrasi-desa-id', 'specialty' => 'Infrastruktur & Jaringan'],
-                    ['name' => 'Perpanjangan & Reaktivasi desa.id', 'slug' => 'perpanjangan-desa-id', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Website & Alokasi Hosting Pusat Data', 'slug' => 'alokasi-hosting', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Pengembangan Aplikasi Baru OPD', 'slug' => 'pengembangan-aplikasi-baru', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Pengujian Keamanan Aplikasi (VA / Pentest)', 'slug' => 'permohonan-va-pentest', 'specialty' => 'Keamanan Informasi & Persandian'],
                 ],
             ],
             [
-                'name' => 'Domain & Hosting',
-                'slug' => 'domain-hosting',
-                'description' => 'Alokasi hosting, database, dan ruang server untuk aplikasi layanan publik instansi.',
-                'icon' => 'server',
+                'name' => 'Pengembangan dan Perubahan Layanan Website dan Aplikasi',
+                'slug' => 'perubahan-website-aplikasi',
+                'description' => 'Pengembangan lanjutan, perubahan fitur, akses source code Pusat Data, dan peningkatan kapasitas layanan.',
+                'icon' => 'sliders-horizontal',
                 'sort_order' => 3,
                 'subs' => [
-                    ['name' => 'Alokasi Hosting & CPanel', 'slug' => 'alokasi-hosting', 'specialty' => 'Infrastruktur & Jaringan'],
-                    ['name' => 'Upgrade Kapasitas / VPS', 'slug' => 'upgrade-vps', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Perubahan Fitur & Akses Source Code', 'slug' => 'perubahan-fitur', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Upgrade Kapasitas Hosting / VPS', 'slug' => 'upgrade-vps', 'specialty' => 'Infrastruktur & Jaringan'],
                 ],
             ],
             [
-                'name' => 'Email Kedinasan bogorkab.go.id',
-                'slug' => 'email-bogorkab',
-                'description' => 'Pembuatan dan pengelolaan akun surat elektronik resmi Pemerintah Kabupaten Bogor.',
-                'icon' => 'mail',
+                'name' => 'Penanganan Gangguan dan Pemulihan Layanan Website dan Aplikasi',
+                'slug' => 'pemulihan-website',
+                'description' => 'Penanganan gangguan akses website, error aplikasi, atau pemulihan akibat insiden keamanan siber.',
+                'icon' => 'wrench',
                 'sort_order' => 4,
                 'subs' => [
-                    ['name' => 'Pembuatan Email Dinas Baru', 'slug' => 'email-baru', 'specialty' => 'Aplikasi Informatika'],
-                    ['name' => 'Pemulihan Akses Email Dinas', 'slug' => 'pemulihan-email', 'specialty' => 'Aplikasi Informatika'],
-                ],
-            ],
-            [
-                'name' => 'Pemulihan Website & Insiden',
-                'slug' => 'pemulihan-website',
-                'description' => 'Penanganan gangguan akses website, error aplikasi, atau indikasi peretasan/deface.',
-                'icon' => 'wrench',
-                'sort_order' => 5,
-                'subs' => [
-                    ['name' => 'Website Down / Tidak Dapat Diakses', 'slug' => 'website-down', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Website Down / Error Aplikasi', 'slug' => 'website-down', 'specialty' => 'Infrastruktur & Jaringan'],
                     ['name' => 'Pemulihan Konten / Insiden Siber', 'slug' => 'pemulihan-insiden', 'specialty' => 'Keamanan Informasi & Persandian'],
                 ],
             ],
             [
-                'name' => 'Perubahan Operator Layanan',
-                'slug' => 'perubahan-operator',
-                'description' => 'Pemutakhiran data operator SKPD, Kecamatan, atau Desa sesuai surat tugas terbaru.',
-                'icon' => 'users',
+                'name' => 'Pendaftaran dan Perubahan Domain Bogorkab',
+                'slug' => 'domain-bogorkab',
+                'description' => 'Pendaftaran subdomain baru maupun perubahan konfigurasi DNS resmi *.bogorkab.go.id.',
+                'icon' => 'globe',
+                'sort_order' => 5,
+                'subs' => [
+                    ['name' => 'Pendaftaran Subdomain Baru (*.bogorkab.go.id)', 'slug' => 'domain-baru-skpd', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Perubahan Setting DNS / IP / SSL', 'slug' => 'pengaturan-dns-ssl', 'specialty' => 'Infrastruktur & Jaringan'],
+                ],
+            ],
+            [
+                'name' => 'Pendaftaran Domain Desa.id',
+                'slug' => 'domain-desa-id',
+                'description' => 'Fasilitasi pendaftaran dan aktivasi domain resmi *.desa.id untuk Pemerintah Desa se-Kabupaten Bogor.',
+                'icon' => 'landmark',
                 'sort_order' => 6,
                 'subs' => [
-                    ['name' => 'Pergantian Operator Resmi', 'slug' => 'pergantian-operator', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Registrasi Domain desa.id Baru', 'slug' => 'registrasi-desa-id', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Perpanjangan & Sinkronisasi SIDEKA-NG', 'slug' => 'perpanjangan-desa-id', 'specialty' => 'Infrastruktur & Jaringan'],
                 ],
             ],
             [
-                'name' => 'Reset Password Akun Portal',
-                'slug' => 'reset-password',
-                'description' => 'Permintaan reset kata sandi akun TALAS BOGOR maupun akses panel layanan.',
-                'icon' => 'key-round',
+                'name' => 'Pendaftaran dan Perubahan Operator Website',
+                'slug' => 'perubahan-operator',
+                'description' => 'Penetapan operator baru, mutasi penanggung jawab, serta pemulihan akses akun operator website dan portal.',
+                'icon' => 'users',
                 'sort_order' => 7,
                 'subs' => [
-                    ['name' => 'Reset Password Akun Portal', 'slug' => 'reset-portal', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Pendaftaran / Pergantian Operator Resmi', 'slug' => 'pergantian-operator', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Reset Password Akun Operator / Portal', 'slug' => 'reset-portal', 'specialty' => 'Aplikasi Informatika'],
                 ],
             ],
             [
-                'name' => 'Setting Domain & DNS / SSL',
-                'slug' => 'setting-domain',
-                'description' => 'Konfigurasi DNS record (A, CNAME, MX), nameserver, dan pemasangan sertifikat SSL.',
-                'icon' => 'sliders-horizontal',
+                'name' => 'Pendaftaran dan Perubahan Email Bogorkab',
+                'slug' => 'email-bogorkab',
+                'description' => 'Pembuatan dan pengelolaan akun surat elektronik resmi Pemerintah Kabupaten Bogor (@bogorkab.go.id).',
+                'icon' => 'mail',
                 'sort_order' => 8,
                 'subs' => [
-                    ['name' => 'Pengaturan DNS & SSL', 'slug' => 'pengaturan-dns-ssl', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Pembuatan Email Dinas Baru', 'slug' => 'email-baru', 'specialty' => 'Aplikasi Informatika'],
+                    ['name' => 'Pemulihan / Perubahan Email Dinas', 'slug' => 'pemulihan-email', 'specialty' => 'Aplikasi Informatika'],
                 ],
             ],
             [
-                'name' => 'Pengujian Keamanan (VA / Pentest)',
-                'slug' => 'va-pentest',
-                'description' => 'Vulnerability Assessment dan Penetration Testing aplikasi sebelum dirilis ke publik.',
-                'icon' => 'shield-check',
+                'name' => 'Penutupan Domain Bogorkab',
+                'slug' => 'penutupan-domain',
+                'description' => 'Penutupan sementara (suspend) atau penonaktifan domain bogorkab.go.id sesuai permohonan OPD atau hasil CSIRT.',
+                'icon' => 'key-round',
                 'sort_order' => 9,
                 'subs' => [
-                    ['name' => 'Permohonan VA / Pentest Aplikasi', 'slug' => 'permohonan-va-pentest', 'specialty' => 'Keamanan Informasi & Persandian'],
+                    ['name' => 'Penutupan Atas Permohonan OPD', 'slug' => 'penutupan-opd', 'specialty' => 'Infrastruktur & Jaringan'],
+                    ['name' => 'Suspend / Penutupan Kerentanan CSIRT', 'slug' => 'suspend-csirt', 'specialty' => 'Keamanan Informasi & Persandian'],
+                ],
+            ],
+            [
+                'name' => 'Pengaktifan Domain Bogorkab',
+                'slug' => 'pengaktifan-domain',
+                'description' => 'Pengaktifan ulang (unsuspend) domain bogorkab.go.id setelah perbaikan celah keamanan lolos uji Pentest CSIRT.',
+                'icon' => 'shield-check',
+                'sort_order' => 10,
+                'subs' => [
+                    ['name' => 'Pengaktifan Ulang Domain & Uji Pentest CSIRT', 'slug' => 'reaktivasi-domain-pentest', 'specialty' => 'Keamanan Informasi & Persandian'],
                 ],
             ],
         ];
@@ -253,6 +268,9 @@ class TalasHelpdeskSeeder extends Seeder
                 );
             }
         }
+
+        // Nonaktifkan slug kategori lama di luar 10 judul katalog resmi tanpa memutus riwayat tiket lama
+        Category::query()->whereNotIn('slug', array_keys($categoryMap))->update(['is_active' => false]);
 
         // Seed SLA Policies
         $slaData = [
@@ -294,9 +312,9 @@ class TalasHelpdeskSeeder extends Seeder
                 'sort_order' => 1,
             ],
             [
-                'category_id' => $categoryMap['va-pentest']->id,
-                'question' => 'Kapan pengajuan VA/Pentest dilakukan sebelum aplikasi live?',
-                'answer' => 'Ajukan minimal 5 hari kerja sebelum peluncuran resmi dengan menyertakan URL staging serta akun uji coba.',
+                'category_id' => $categoryMap['pengaktifan-domain']->id,
+                'question' => 'Kapan pengajuan VA/Pentest dilakukan sebelum aplikasi live atau domain diaktifkan?',
+                'answer' => 'Ajukan minimal 5 hari kerja sebelum peluncuran resmi dengan menyertakan URL staging serta akun uji coba atau bukti perbaikan celah.',
                 'sort_order' => 2,
             ],
             [
@@ -368,8 +386,8 @@ class TalasHelpdeskSeeder extends Seeder
                     'ticket_number' => 'HD-'.now()->format('Y').'-00002',
                     'user_id' => $diskominfoUser->id,
                     'department_id' => $diskominfoUser->department_id,
-                    'category_id' => $categoryMap['va-pentest']->id,
-                    'subcategory_id' => $categoryMap['va-pentest']->subcategories()->first()?->id,
+                    'category_id' => $categoryMap['permohonan-website-aplikasi']->id,
+                    'subcategory_id' => $categoryMap['permohonan-website-aplikasi']->subcategories()->where('slug', 'permohonan-va-pentest')->value('id'),
                     'assigned_technician_id' => $technicians['ADMIN-SANDI']->id,
                     'verified_by' => $aptikaUser->id,
                     'title' => 'Pengujian Keamanan Aplikasi TALAS BOGOR v2',

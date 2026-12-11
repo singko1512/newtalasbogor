@@ -11,7 +11,7 @@
                 Direktori Aplikasi, Website &amp; Desa.id
             </h2>
             <p class="mt-2.5 text-sm leading-relaxed text-[#3f5249]">
-                Penelusuran lengkap {{ $direktoriSummary['app_rows'] }} perangkat daerah ({{ $direktoriSummary['app_items'] }} aplikasi), {{ $direktoriSummary['web_items'] }} situs resmi bogorkab.go.id, dan {{ $direktoriSummary['desa_items'] }} website desa.id sesuai basis data TALAS BOGOR.
+                Penelusuran lengkap {{ $direktoriSummary['app_rows'] }} perangkat daerah ({{ $direktoriSummary['app_items'] }} aplikasi), {{ $direktoriSummary['web_items'] }} situs resmi bogorkab.go.id, dan {{ $direktoriSummary['desa_items'] }} website desa.id.
             </p>
             <div class="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-[#d6ded7] bg-white px-3.5 py-2 text-xs text-[#3f5249] shadow-2xs">
                 <span class="font-semibold text-[#784f14]">Rekapitulasi Basis Data</span>

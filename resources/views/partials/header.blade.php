@@ -76,7 +76,7 @@
                 Rekapitulasi Layanan (755)
             </a>
             <a href="#layanan" class="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#10231b] hover:bg-[#edf2ed]">
-                Katalog 9 Layanan &amp; 10 SOP
+                Katalog 10 Layanan &amp; 10 SOP
             </a>
             <a href="#direktori" class="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#10231b] hover:bg-[#edf2ed]">
                 Direktori Aplikasi &amp; Website

@@ -54,8 +54,12 @@
                                     @foreach ($categories as $category)
                                         @php
                                             $defaultUnit = match ($category->slug) {
-                                                'email-bogorkab', 'perubahan-operator', 'reset-password' => 'Aplikasi Informatika',
-                                                'va-pentest' => 'Persandian & Keamanan Informasi',
+                                                'siklus-pengembangan-aplikasi',
+                                                'perubahan-website-aplikasi',
+                                                'perubahan-operator',
+                                                'email-bogorkab' => 'Aplikasi Informatika',
+                                                'penutupan-domain',
+                                                'pengaktifan-domain' => 'Persandian & Keamanan Informasi',
                                                 default => 'Infrastruktur & Jaringan',
                                             };
                                         @endphp
