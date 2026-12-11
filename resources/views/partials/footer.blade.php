@@ -2,7 +2,6 @@
     $tautanResmi = [
         ['label' => 'Portal Login Operator', 'url' => $meta['login_url']],
         ['label' => 'Login Admin Diskominfo', 'url' => $meta['admin_login_url']],
-        ['label' => 'SOP Layanan (PDF)', 'url' => $meta['sop_archive_url']],
         ['label' => 'Dashboard Layanan', 'url' => $meta['dashboard_layanan_url']],
         ['label' => 'Dashboard SKM', 'url' => $meta['skm_url']],
         ['label' => 'Buletin Chikiber', 'url' => $meta['chikiber_url']],
@@ -89,7 +88,6 @@
 
         <div class="mt-10 flex flex-col gap-2 border-t border-white/15 pt-6 text-xs text-[#c7d7cd] sm:flex-row sm:items-center sm:justify-between">
             <p>{{ $meta['instansi'] }} &copy; {{ $meta['hak_cipta'] }}</p>
-            <p>Data publik terverifikasi: {{ $meta['tanggal_observasi'] }}</p>
         </div>
     </div>
 </footer>
