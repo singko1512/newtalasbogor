@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Talas Bogor - Portal Layanan dan Aplikasi Kabupaten Bogor')</title>
-    <meta name="description" content="Portal layanan dan aplikasi Dinas Komunikasi dan Informatika Kabupaten Bogor: katalog 10 layanan digital, direktori 239 aplikasi OPD, 100 website bogorkab.go.id, 416 website desa.id, indeks SPBE, serta Smart City.">
+    <meta name="description" content="@yield('meta_description', 'Portal layanan dan aplikasi Dinas Komunikasi dan Informatika Kabupaten Bogor: katalog 10 layanan digital, direktori 239 aplikasi OPD, 100 website bogorkab.go.id, 416 website desa.id, indeks SPBE, serta Smart City.')">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ asset('images/logo-pemkab-bogor.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/logo-pemkab-bogor.png') }}">

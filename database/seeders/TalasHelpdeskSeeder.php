@@ -18,6 +18,7 @@ use App\Models\TicketAssignment;
 use App\Models\TicketHistory;
 use App\Models\TicketReply;
 use App\Models\User;
+use App\Services\TalasDatabaseService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -128,6 +129,9 @@ class TalasHelpdeskSeeder extends Seeder
                 $seqNip++;
             }
         }
+
+        // Lengkapi metadata instansi & tambahan PEMKAB/KELURAHAN/LAINNYA bila tabel talasdb tersedia
+        app(TalasDatabaseService::class)->syncMasterData();
 
         // Seed Katalog 10 Layanan TALAS BOGOR (Judul sesuai 10 SOP Resmi tanpa prefiks SOP)
         $catalog = [

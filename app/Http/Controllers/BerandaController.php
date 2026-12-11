@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Services\TalasDatabaseService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -39,13 +40,17 @@ class BerandaController extends Controller
      * Tampilkan halaman beranda TALAS BOGOR dengan direktori lengkap terverifikasi,
      * penyaringan sisi server, serta paginasi progresif yang tetap bekerja tanpa JavaScript.
      */
-    public function index(Request $request): View
+    public function index(Request $request, TalasDatabaseService $databaseService): View
     {
-        /** @var array<string, mixed> $talas */
-        $talas = config('talas');
+        /** @var array<string, mixed> $baseTalas */
+        $baseTalas = config('talas');
 
-        /** @var array<string, array<int, array<string, mixed>>> $rawDirectory */
-        $rawDirectory = config('talas_directory', []);
+        /** @var array<string, array<int, array<string, mixed>>> $fallbackDirectory */
+        $fallbackDirectory = config('talas_directory', []);
+
+        $hydrated = $databaseService->buildDashboardData($baseTalas, $fallbackDirectory);
+        $talas = $hydrated['talas'];
+        $rawDirectory = $hydrated['directory'];
 
         $rawTab = $request->query('tab');
         $activeTab = is_string($rawTab) && in_array($rawTab, self::ALLOWED_TABS, true)

@@ -246,7 +246,7 @@
                             <div class="hidden overflow-x-auto md:block">
                                 @if ($tabKey === 'aplikasi')
                                     <table class="min-w-full divide-y divide-[#dfe7e1] text-left text-sm">
-                                        <caption class="sr-only">Daftar 42 instansi dan jumlah aplikasi perangkat daerah Kabupaten Bogor</caption>
+                                        <caption class="sr-only">Daftar {{ number_format((int) ($tabData['total_baris_asli'] ?? count($rows)), 0, ',', '.') }} instansi dan jumlah aplikasi perangkat daerah Kabupaten Bogor</caption>
                                         <thead class="bg-[#f4f7f4] text-[11px] font-bold tracking-[0.04em] text-[#3f5249] uppercase">
                                             <tr>
                                                 <th scope="col" class="w-16 px-5 py-3.5">No</th>
@@ -274,7 +274,7 @@
                                     </table>
                                 @elseif ($tabKey === 'website')
                                     <table class="min-w-full divide-y divide-[#dfe7e1] text-left text-sm">
-                                        <caption class="sr-only">Daftar 100 website resmi domain bogorkab.go.id Kabupaten Bogor</caption>
+                                        <caption class="sr-only">Daftar {{ number_format((int) ($tabData['total_item'] ?? count($rows)), 0, ',', '.') }} website resmi domain bogorkab.go.id Kabupaten Bogor</caption>
                                         <thead class="bg-[#f4f7f4] text-[11px] font-bold tracking-[0.04em] text-[#3f5249] uppercase">
                                             <tr>
                                                 <th scope="col" class="w-16 px-5 py-3.5">No</th>
@@ -305,7 +305,7 @@
                                     </table>
                                 @else
                                     <table class="min-w-full divide-y divide-[#dfe7e1] text-left text-sm">
-                                        <caption class="sr-only">Daftar 416 domain website desa desa.id Kabupaten Bogor</caption>
+                                        <caption class="sr-only">Daftar {{ number_format((int) ($tabData['total_item'] ?? count($rows)), 0, ',', '.') }} domain website desa desa.id Kabupaten Bogor</caption>
                                         <thead class="bg-[#f4f7f4] text-[11px] font-bold tracking-[0.04em] text-[#3f5249] uppercase">
                                             <tr>
                                                 <th scope="col" class="w-16 px-5 py-3.5">No</th>

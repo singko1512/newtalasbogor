@@ -1,9 +1,10 @@
 @extends('layouts.app')
 
 @section('title', $meta['judul_brand'] . ' | ' . $meta['kepanjangan'])
+@section('meta_description', 'Portal layanan dan aplikasi Dinas Komunikasi dan Informatika Kabupaten Bogor: katalog ' . $heroSummary['katalog_count'] . ' layanan digital, direktori ' . $direktoriSummary['app_items'] . ' aplikasi OPD, ' . $direktoriSummary['web_items'] . ' website bogorkab.go.id, ' . $direktoriSummary['desa_items'] . ' website desa.id, indeks SPBE, serta Smart City.')
 
 @section('content')
-    @include('partials.header', ['meta' => $meta])
+    @include('partials.header', ['meta' => $meta, 'heroSummary' => $heroSummary])
 
     <main id="konten-utama">
         <div class="relative bg-[#0b2017]" data-hero-layanan-curtain>

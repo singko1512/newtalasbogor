@@ -12,15 +12,20 @@ class Department extends Model
     use HasFactory;
 
     protected $fillable = [
+        'legacy_instansi_id',
         'code',
         'name',
+        'instansi_type',
+        'full_name',
         'location',
+        'domain',
         'is_active',
     ];
 
     protected function casts(): array
     {
         return [
+            'legacy_instansi_id' => 'integer',
             'is_active' => 'boolean',
         ];
     }

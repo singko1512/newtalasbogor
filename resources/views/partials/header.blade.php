@@ -73,7 +73,7 @@
          class="hidden border-t border-[#d6ded7] bg-white px-4 py-3 lg:hidden">
         <nav aria-label="Navigasi seluler" class="grid gap-1">
             <a href="#rekap" class="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#10231b] hover:bg-[#edf2ed]">
-                Rekapitulasi Layanan (755)
+                Rekapitulasi Layanan ({{ number_format((int) ($heroSummary['total_layanan'] ?? 755), 0, ',', '.') }})
             </a>
             <a href="#layanan" class="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#10231b] hover:bg-[#edf2ed]">
                 Katalog 10 Layanan &amp; 10 SOP
