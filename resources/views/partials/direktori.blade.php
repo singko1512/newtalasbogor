@@ -11,7 +11,7 @@
                 Direktori Aplikasi, Website &amp; Desa.id
             </h2>
             <p class="mt-2.5 text-sm leading-relaxed text-[#3f5249]">
-                Penelusuran lengkap {{ $direktoriSummary['app_rows'] }} perangkat daerah ({{ $direktoriSummary['app_items'] }} aplikasi), {{ $direktoriSummary['web_items'] }} situs resmi bogorkab.go.id, dan {{ $direktoriSummary['desa_items'] }} website desa.id.
+                Database lengkap layanan resmi terdaftar di Kabupaten Bogor.
             </p>
         </div>
 
