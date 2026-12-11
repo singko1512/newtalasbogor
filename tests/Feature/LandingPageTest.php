@@ -128,11 +128,13 @@ class LandingPageTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('id="talas-services-json"', false);
-        $response->assertSee('data-sop-jump', false);
+        $response->assertDontSee('id="layanan-sop"', false);
+        $response->assertDontSee('data-sop-jump', false);
+        $response->assertDontSee('Lihat 10 dokumen SOP');
+        $response->assertDontSee('data-lucide="clipboard-check"', false);
         $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=soplayanan', false);
         $response->assertSee('images/icons/layanan/domain-bogorkab.svg');
         $response->assertSee('images/icons/layanan/sop-document.svg');
-        $response->assertSee('https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_05.pdf');
         $response->assertSee('Webmin');
         $response->assertSee('iRedAdmin');
 
@@ -197,7 +199,8 @@ class LandingPageTest extends TestCase
         $response->assertSee('https://talas.bogorkab.go.id/upl/permen6/lampiran2_permen6_2025.pdf', false);
 
         // Regulasi, surat evaluasi, & komponen Smart City resmi
-        $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=smartcity', false);
+        $response->assertDontSee('Halaman Smart City');
+        $response->assertDontSee('Data 13 November 2026');
         $response->assertSee('https://talas.bogorkab.go.id/talas/upl_doc/perbup_smartcity_2020.pdf', false);
         $response->assertSee('https://talas.bogorkab.go.id/talas/upl_doc/kepbup_dewan_smartcity_2020.pdf', false);
         $response->assertSee('Baseline 3,96');
@@ -205,13 +208,14 @@ class LandingPageTest extends TestCase
         $response->assertSee('B-1384/DJAI/AI.01.04/12/2023');
         $response->assertSee('B-1478/DJAI/AI.01.02/11/2024');
 
-        // Dashboard Layanan, Asesmen 57 Layanan, Sifat Layanan, Scoreweb, & riwayat Desa.id
+        // Dashboard Layanan, Scoreweb, & riwayat Desa.id (ringkasan basis data & sifat aplikasi sudah dihapus)
         $response->assertSee('Asesmen 57 Layanan');
         $response->assertSee('xpage=assesment', false);
-        $response->assertSee('Hosting Lainnya: 37');
-        $response->assertSee('Colocation Luar: 4');
-        $response->assertSee('Publikasi/Informasi Digital (47)');
-        $response->assertDontSee('Khusus (47)');
+        $response->assertDontSee('Rekapitulasi Basis Data');
+        $response->assertDontSee('Rekapitulasi jumlah aplikasi domain bogorkab.go.id');
+        $response->assertDontSee('Hosting Lainnya: 37');
+        $response->assertDontSee('Colocation Luar: 4');
+        $response->assertDontSee('Publikasi/Informasi Digital (47)');
         $response->assertSee('Pemkab, Kel. &amp; Lainnya', false);
         $response->assertSee('Nilai1 = Jumlah Konten x 60%');
         $response->assertSee('2018 (120)');
@@ -332,7 +336,7 @@ class LandingPageTest extends TestCase
 
         preg_match_all('/data-lucide="([a-z0-9-]+)"/i', $html, $matches);
         $usedIcons = array_values(array_unique($matches[1]));
-        $this->assertContains('clipboard-check', $usedIcons);
+        $this->assertContains('server', $usedIcons);
         $this->assertContains('shield', $usedIcons);
 
         $appJs = file_get_contents(resource_path('js/app.js'));

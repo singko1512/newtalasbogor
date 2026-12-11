@@ -13,15 +13,6 @@
             <p class="mt-2.5 text-sm leading-relaxed text-[#3f5249]">
                 Penelusuran lengkap {{ $direktoriSummary['app_rows'] }} perangkat daerah ({{ $direktoriSummary['app_items'] }} aplikasi), {{ $direktoriSummary['web_items'] }} situs resmi bogorkab.go.id, dan {{ $direktoriSummary['desa_items'] }} website desa.id.
             </p>
-            <div class="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-[#d6ded7] bg-white px-3.5 py-2 text-xs text-[#3f5249] shadow-2xs">
-                <span class="font-semibold text-[#784f14]">Rekapitulasi Basis Data</span>
-                <span class="text-[#cfd9d2]" aria-hidden="true">/</span>
-                <span>
-                    Total teregistrasi: <strong class="font-display font-bold tabular-nums text-[#10231b]">{{ number_format($direktoriSummary['total_entries'], 0, ',', '.') }}</strong> entri ({{ number_format($direktoriSummary['total_rows'], 0, ',', '.') }} baris tabel)
-                </span>
-                <span class="hidden text-[#cfd9d2] sm:inline" aria-hidden="true">/</span>
-                <span class="text-[#3f5249]">Data {{ $meta['tanggal_observasi'] }}</span>
-            </div>
         </div>
 
         <div data-scroll-reveal class="mt-7 overflow-hidden rounded-2xl border border-[#cfd9d2] bg-white shadow-[0_16px_40px_-24px_rgba(16,35,27,0.16)]">
@@ -130,65 +121,51 @@
                         </dl>
 
                         {{-- Baris Konteks & Tautan Sub-Dashboard Resmi --}}
-                        <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3.5 sm:px-5 sm:py-4">
-                            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                                <div class="min-w-0 space-y-1">
-                                    <p class="text-sm font-bold text-[#10231b]">{{ $tabData['subjudul'] ?? $tabData['judul'] }}</p>
-                                    @if ($tabKey === 'aplikasi')
-                                        <p class="text-xs leading-relaxed text-[#3f5249]">{{ $tabData['hosting_ringkas'] ?? '' }}</p>
-                                        @if (! empty($tabData['jenis_ringkas']))
-                                            <p class="text-xs leading-relaxed text-[#3f5249]"><strong class="font-semibold text-[#10231b]">Sifat Layanan:</strong> {{ $tabData['jenis_ringkas'] }}</p>
+                        @if ($tabKey === 'aplikasi')
+                            <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3 sm:px-5">
+                                <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
+                                    <a href="{{ $meta['dashboard_layanan_url'] }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
+                                        <i data-lucide="server" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                        <span>Sebaran Server &amp; Layanan</span>
+                                    </a>
+                                </div>
+                            </div>
+                        @else
+                            <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3.5 sm:px-5 sm:py-4">
+                                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                                    <div class="min-w-0 space-y-1">
+                                        <p class="text-sm font-bold text-[#10231b]">{{ $tabData['subjudul'] ?? $tabData['judul'] }}</p>
+                                        @if ($tabKey === 'desaid')
+                                            <p class="text-xs leading-relaxed text-[#3f5249]">Sesuai <strong class="font-semibold text-[#10231b]">Permenkominfo Nomor 5 Tahun 2015</strong> &middot; Riwayat registrasi: {{ $tabData['riwayat_tahunan'] ?? '' }}</p>
+                                        @else
+                                            <p class="text-xs leading-relaxed text-[#3f5249]">{{ $tabData['wilayah_ringkas'] ?? '' }}</p>
+                                            @if (! empty($tabData['scoreweb_formula']))
+                                                <p class="text-xs leading-relaxed text-[#3f5249]">
+                                                    <strong class="font-semibold text-[#10231b]">Rumus Scoreweb:</strong> {{ $tabData['scoreweb_formula'] }}
+                                                </p>
+                                            @endif
                                         @endif
-                                        @if (! empty($tabData['assesment_ringkas']))
-                                            <p class="text-xs leading-relaxed text-[#3f5249]">
-                                                <strong class="font-semibold text-[#10231b]">Asesmen Layanan ({{ $tabData['assesment_ringkas']['total_dinilai'] }}/{{ $tabData['assesment_ringkas']['total_aplikasi'] }}):</strong>
-                                                {{ $tabData['assesment_ringkas']['aspek'] }}
-                                            </p>
-                                        @endif
-                                    @elseif ($tabKey === 'desaid')
-                                        <p class="text-xs leading-relaxed text-[#3f5249]">Sesuai <strong class="font-semibold text-[#10231b]">Permenkominfo Nomor 5 Tahun 2015</strong> &middot; Riwayat registrasi: {{ $tabData['riwayat_tahunan'] ?? '' }}</p>
-                                    @else
-                                        <p class="text-xs leading-relaxed text-[#3f5249]">{{ $tabData['wilayah_ringkas'] ?? '' }}</p>
-                                        @if (! empty($tabData['scoreweb_formula']))
-                                            <p class="text-xs leading-relaxed text-[#3f5249]">
-                                                <strong class="font-semibold text-[#10231b]">Rumus Scoreweb:</strong> {{ $tabData['scoreweb_formula'] }}
-                                            </p>
-                                        @endif
+                                    </div>
+
+                                    @if ($tabKey === 'website' && ! empty($tabData['scoreweb_links']))
+                                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                            @foreach ($tabData['scoreweb_links'] as $scoreLink)
+                                                <a href="{{ $scoreLink['url'] }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
+                                                    <i data-lucide="bar-chart-3" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                                    <span>{{ $scoreLink['label'] }}</span>
+                                                </a>
+                                            @endforeach
+                                        </div>
                                     @endif
                                 </div>
-
-                                @if ($tabKey === 'aplikasi')
-                                    <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                        <a href="{{ $meta['dashboard_layanan_url'] }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer"
-                                           class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
-                                            <i data-lucide="server" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                            <span>Sebaran Server &amp; Layanan</span>
-                                        </a>
-                                        <a href="{{ $meta['assesment_url'] }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer"
-                                           class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
-                                            <i data-lucide="clipboard-check" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                            <span>Asesmen 57 Layanan</span>
-                                        </a>
-                                    </div>
-                                @elseif ($tabKey === 'website' && ! empty($tabData['scoreweb_links']))
-                                    <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                        @foreach ($tabData['scoreweb_links'] as $scoreLink)
-                                            <a href="{{ $scoreLink['url'] }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
-                                               class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
-                                                <i data-lucide="bar-chart-3" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                                <span>{{ $scoreLink['label'] }}</span>
-                                            </a>
-                                        @endforeach
-                                    </div>
-                                @endif
                             </div>
-                        </div>
+                        @endif
 
                         @if ($tabKey === 'website')
                             <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dce4de] bg-[#f2f6f3] px-4 py-2.5 sm:px-5">
@@ -406,13 +383,6 @@
                                         <i data-lucide="chevron-right" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
                                     </a>
                                 </nav>
-
-                                <a href="{{ $meta['dashboard_layanan_url'] }}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   class="inline-flex min-h-[44px] items-center px-1.5 font-bold text-[#1b4332] hover:underline sm:ml-1">
-                                    Dashboard Layanan
-                                </a>
                             </div>
                         </div>
                     </div>

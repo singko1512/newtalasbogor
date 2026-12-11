@@ -206,19 +206,10 @@
 
                 {{-- Panel Kanan: Perkembangan Smart City & Distribusi 7 Dimensi --}}
                 <article id="smartcity" data-scroll-reveal aria-labelledby="smartcity-judul" class="min-w-0 rounded-xl border border-[#d6ded7] bg-[#f6f5f0] p-5 sm:p-6 lg:col-span-5">
-                    <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
                         <h3 id="smartcity-judul" class="font-display text-lg font-bold tracking-[-0.015em] text-[#10231b] sm:text-xl">
                             Perkembangan Smart City
                         </h3>
-                        @if (! empty($smartCity['url']))
-                            <a href="{{ $smartCity['url'] }}"
-                               target="_blank"
-                               rel="noopener noreferrer"
-                               class="-my-2 inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[#1b4332] hover:text-[#0b2017] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                <span>Halaman Smart City</span>
-                                <span class="sr-only"> (buka di tab baru)</span>
-                            </a>
-                        @endif
                     </div>
                     <p class="mt-1 text-xs leading-relaxed text-[#3f5249]">
                         Tren indeks evaluasi tahunan serta distribusi {{ number_format($smartCity['total_aplikasi'], 0, ',', '.') }} aplikasi perangkat daerah pada tujuh dimensi Smart City.

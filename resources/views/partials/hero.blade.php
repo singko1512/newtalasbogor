@@ -76,9 +76,6 @@
                                 Layanan digital terdata
                             </span>
                         </div>
-                        <span class="text-xs font-medium tabular-nums text-[#3f5249]">
-                            Data {{ $meta['tanggal_observasi'] }}
-                        </span>
                     </div>
 
                     {{-- Batang proporsi aktual berbanding total layanan --}}

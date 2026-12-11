@@ -757,7 +757,7 @@ function initSmoothNavigation(smoothScrollTo, closeMobileNav) {
             return;
         }
         const link = event.target.closest('a[href^="#"]');
-        if (!link || link.hasAttribute('data-hero-dir-tab') || link.hasAttribute('data-sop-jump')) {
+        if (!link || link.hasAttribute('data-hero-dir-tab')) {
             return;
         }
         const hash = link.getAttribute('href') || '';
@@ -1111,55 +1111,6 @@ function initServiceFilters(smoothScrollTo) {
             applyServiceFilter(btn.getAttribute('data-service-filter') || 'semua');
         });
     });
-
-    const sopToggle = document.querySelector('[data-sop-toggle]');
-    const sopPanel = document.querySelector('[data-sop-panel]');
-    const sopLabel = document.querySelector('[data-sop-toggle-label]');
-    const sopChevron = document.querySelector('[data-sop-chevron]');
-    const sopCount = Number.parseInt(sopLabel?.getAttribute('data-sop-count') || '', 10) || (sopPanel ? sopPanel.querySelectorAll('li').length : 10);
-
-    const setSopPanelOpen = (expanded, shouldAnimate = true) => {
-        if (!sopToggle || !sopPanel) {
-            return;
-        }
-        sopToggle.setAttribute('aria-expanded', String(expanded));
-        sopPanel.classList.toggle('hidden', !expanded);
-        if (sopChevron) {
-            sopChevron.style.transform = expanded ? 'rotate(180deg)' : 'rotate(0deg)';
-        }
-        if (shouldAnimate && expanded && !prefersReducedMotion()) {
-            animate(sopPanel, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.24, ease: [0.22, 1, 0.36, 1] });
-        }
-        if (sopLabel) {
-            sopLabel.textContent = expanded ? `Sembunyikan ${sopCount} SOP` : `Lihat ${sopCount} SOP`;
-        }
-    };
-
-    if (sopToggle && sopPanel) {
-        sopToggle.addEventListener('click', () => {
-            const nextExpanded = sopToggle.getAttribute('aria-expanded') !== 'true';
-            setSopPanelOpen(nextExpanded, true);
-        });
-
-        document.querySelectorAll('[data-sop-jump]').forEach((jumpLink) => {
-            jumpLink.addEventListener('click', (event) => {
-                const sopSection = document.getElementById('layanan-sop');
-                if (!sopSection) {
-                    return;
-                }
-                event.preventDefault();
-                setSopPanelOpen(true, true);
-                smoothScrollTo(sopSection, {
-                    updateHash: '#layanan-sop',
-                    focusOnArrive: event.detail === 0,
-                });
-            });
-        });
-
-        if (window.location.hash === '#layanan-sop' || window.location.hash === '#daftar-sop-panel') {
-            setSopPanelOpen(true, false);
-        }
-    }
 }
 
 function renderDesktopRow(tabKey, row) {
@@ -1866,7 +1817,7 @@ function initModals(closeMobileNav) {
             return;
         }
 
-        const fallbackArchive = item.sop_archive_url || '#layanan-sop';
+        const fallbackArchive = item.sop_archive_url || 'https://talas.bogorkab.go.id/index.php?pgtype=soplayanan';
         docs.forEach((doc, idx) => {
             const spanLastOdd = docs.length > 1 && docs.length % 2 === 1 && idx === docs.length - 1;
             const docLink = safeExternalLink(

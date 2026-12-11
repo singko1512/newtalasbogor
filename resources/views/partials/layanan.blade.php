@@ -71,20 +71,6 @@
                     <p class="text-xs leading-relaxed text-[#3f5249]">
                         Seluruh permohonan layanan dan tiket gangguan diproses terpusat melalui akun operator SKPD, Kecamatan, atau Desa.
                     </p>
-                    <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1">
-                        <a href="#layanan-sop"
-                           data-sop-jump
-                           class="inline-flex min-h-[44px] items-center text-xs font-bold text-[#1b4332] underline decoration-[#1b4332]/35 underline-offset-4 hover:decoration-[#1b4332]">
-                            Lihat {{ count($sopList) }} dokumen SOP
-                        </a>
-                        <a href="{{ $portalLoginUrl }}"
-                           target="_blank"
-                           rel="noopener noreferrer"
-                           class="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#784f14] underline decoration-[#784f14]/35 underline-offset-4 hover:text-[#10231b] hover:decoration-[#10231b]">
-                            Portal Tiket Resmi
-                            <span class="sr-only"> (buka di tab baru)</span>
-                        </a>
-                    </div>
                 </div>
             </div>
 
@@ -232,75 +218,6 @@
                         @endforeach
                     </div>
                 </div>
-            </div>
-        </div>
-
-        {{-- Arsip Ringkas 10 Dokumen SOP Resmi --}}
-        <div id="layanan-sop" class="mt-10 overflow-hidden rounded-xl border border-[#cfd9d2] bg-white">
-            <div class="flex flex-col gap-4 bg-[#fafaf7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                <div class="flex min-w-0 items-start gap-3.5">
-                    <img src="{{ asset('images/icons/layanan/sop-document.svg') }}"
-                         alt=""
-                         width="36"
-                         height="36"
-                         class="mt-0.5 h-9 w-9 shrink-0 object-contain"
-                         aria-hidden="true">
-                    <div class="min-w-0">
-                        <h3 class="font-display text-base font-bold text-[#10231b]">
-                            {{ count($sopList) }} Dokumen SOP Pelayanan Resmi
-                        </h3>
-                        <p class="mt-0.5 text-xs leading-relaxed text-[#3f5249]">
-                            Standar Operasional Prosedur Bidang Aplikasi Informatika Diskominfo (terdaftar pada portal resmi talas.bogorkab.go.id).
-                        </p>
-                    </div>
-                </div>
-
-                <div class="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
-                    <a href="{{ $sopArchiveUrl }}"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="talas-transition inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-semibold whitespace-nowrap text-[#1b4332] hover:border-[#1b4332] sm:w-auto">
-                        Arsip Resmi TALAS
-                        <span class="sr-only"> (buka di tab baru)</span>
-                    </a>
-                    <button type="button"
-                            data-sop-toggle
-                            aria-expanded="false"
-                            aria-controls="daftar-sop-panel"
-                            class="talas-transition inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#1b4332] px-4 py-2 text-xs font-bold whitespace-nowrap text-white hover:bg-[#143325] active:scale-[0.98] sm:w-auto">
-                        <span data-sop-toggle-label data-sop-count="{{ count($sopList) }}">Lihat {{ count($sopList) }} SOP</span>
-                        <i data-lucide="chevron-down" data-sop-chevron class="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </div>
-
-            <div id="daftar-sop-panel"
-                 data-sop-panel
-                 class="hidden border-t border-[#cfd9d2] bg-white">
-                <ol class="grid grid-cols-1 md:grid-cols-2">
-                    @foreach ($sopList as $sop)
-                        <li class="{{ $loop->first ? '' : 'border-t border-[#e5ebe6]' }} {{ $loop->index === 1 ? 'md:border-t-0' : '' }} md:odd:border-r md:odd:border-[#e5ebe6]">
-                            <a href="{{ $sop['url'] }}"
-                               target="_blank"
-                               rel="noopener noreferrer"
-                               class="talas-transition group flex min-h-[54px] items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#fafaf7] sm:px-6">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                                        <span class="font-mono font-bold tabular-nums text-[#1b4332]">{{ $sop['kode'] }}</span>
-                                        <span class="text-[#c5d1c8]" aria-hidden="true">/</span>
-                                        <span class="font-medium text-[#3f5249]">{{ $sop['kategori'] }}</span>
-                                    </div>
-                                    <p class="mt-0.5 text-sm font-semibold leading-snug text-[#10231b] group-hover:text-[#1b4332]">
-                                        {{ $sop['nama'] }}
-                                    </p>
-                                </div>
-                                <span class="shrink-0 font-mono text-xs font-bold text-[#1b4332]">
-                                    PDF
-                                </span>
-                            </a>
-                        </li>
-                    @endforeach
-                </ol>
             </div>
         </div>
     </div>
