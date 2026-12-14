@@ -510,3 +510,137 @@
     </div>
 </div>
 <script id="talas-login-options-json" type="application/json">@json($loginOptionsData)</script>
+
+{{-- Modal Rincian Aspek & Indikator per Domain SPBE --}}
+@php
+    $spbeModalDomains = $spbe['domain_detail'] ?? config('talas.spbe.domain_detail', []);
+    $spbeModalYear = $spbe['tahun'] ?? config('talas.spbe.tahun', '2025');
+@endphp
+@if (! empty($spbeModalDomains))
+    <div id="modal-detail-domain-spbe"
+         data-modal="spbe-domain"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="modal-spbe-domain-judul"
+         aria-hidden="true"
+         class="fixed inset-0 z-50 hidden items-center justify-center bg-[#0b2017]/75 p-3 backdrop-blur-xs sm:p-5">
+        <div data-modal-backdrop class="fixed inset-0" aria-hidden="true"></div>
+        <div data-modal-panel
+             tabindex="-1"
+             class="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#d6ded7] bg-white shadow-2xl">
+            {{-- Kepala Modal Domain SPBE --}}
+            <div class="flex shrink-0 items-start justify-between gap-4 border-b border-[#d6ded7] bg-[#f8faf8] px-4 py-3.5 sm:px-7 sm:py-5">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span data-modal-spbe-kode class="font-bold text-[#784f14]">Domain 1</span>
+                        <span class="text-[#c5d1c8]" aria-hidden="true">&middot;</span>
+                        <span data-modal-spbe-bobot class="font-semibold tabular-nums text-[#1b4332]">Bobot 13%</span>
+                        <span data-modal-spbe-cakupan-sep class="text-[#c5d1c8]" aria-hidden="true">&middot;</span>
+                        <span data-modal-spbe-cakupan class="font-medium tabular-nums text-[#3f5249]">10 Indikator (#1 - #10)</span>
+                    </div>
+                    <h2 id="modal-spbe-domain-judul"
+                        data-modal-spbe-nama
+                        class="mt-1 font-display text-lg font-bold leading-snug tracking-tight text-[#10231b] sm:text-xl">
+                        Kebijakan Internal
+                    </h2>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-3 sm:gap-4">
+                    <div class="hidden text-right tabular-nums sm:block">
+                        <span class="block text-[11px] font-semibold text-[#3f5249]">Nilai Domain {{ $spbeModalYear }}</span>
+                        <div class="mt-0.5 flex items-baseline justify-end gap-2">
+                            <span data-modal-spbe-nilai class="font-display text-xl font-bold leading-none text-[#10231b]">4,80</span>
+                            <span data-modal-spbe-selisih class="text-xs font-semibold text-[#166534]">+0,80</span>
+                        </div>
+                    </div>
+
+                    <button type="button"
+                            data-close-modal
+                            aria-label="Tutup rincian domain SPBE"
+                            class="talas-transition inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#d6ded7] bg-white text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b]">
+                        <i data-lucide="x" class="h-5 w-5 shrink-0" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Isi Tabel Aspek & Indikator per Domain --}}
+            <div data-modal-scroll class="flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-5">
+                @foreach ($spbeModalDomains as $domainId => $domainDetail)
+                    <div data-spbe-domain-panel="{{ $domainId }}" class="{{ $loop->first ? '' : 'hidden' }} space-y-6">
+                        @foreach ($domainDetail['aspek'] ?? [] as $aspekGroup)
+                            <section class="space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5ebe6] bg-[#f4f6f4] px-4 py-2.5">
+                                    <h3 class="text-xs font-bold tracking-wide text-[#10231b] uppercase sm:mx-auto sm:pl-16">
+                                        {{ $aspekGroup['judul'] }}
+                                    </h3>
+                                    <span class="shrink-0 text-xs font-semibold tabular-nums text-[#10231b]">
+                                        Nilai: <strong class="font-bold">{{ $aspekGroup['nilai'] }}</strong>
+                                    </span>
+                                </div>
+
+                                <div class="overflow-x-auto rounded-lg border border-[#e5ebe6] bg-white">
+                                    <table class="min-w-[680px] w-full divide-y divide-[#e5ebe6] text-xs">
+                                        <thead class="bg-[#fafaf7] text-[11px] font-semibold tracking-wide text-[#3f5249] uppercase">
+                                            <tr>
+                                                <th scope="col" class="w-24 px-3 py-2.5 text-center whitespace-nowrap">Indikator</th>
+                                                <th scope="col" class="px-3.5 py-2.5 text-left">Uraian</th>
+                                                <th scope="col" class="w-44 px-3 py-2.5 text-center">Koord.</th>
+                                                <th scope="col" class="w-44 px-3 py-2.5 text-center">Kolab.</th>
+                                                <th scope="col" class="w-16 px-2.5 py-2.5 text-center leading-tight whitespace-nowrap text-[#10231b]">
+                                                    <span class="block font-bold">[ L ]</span>
+                                                    <span class="block font-bold">{{ $spbeModalYear }}</span>
+                                                </th>
+                                                <th scope="col" class="w-16 px-2.5 py-2.5 text-center leading-tight whitespace-nowrap text-[#3f5249]">
+                                                    <span class="block font-normal">[ L ]</span>
+                                                    <span class="block font-normal">2024</span>
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-[#eef2ef] text-[#10231b]">
+                                            @foreach ($aspekGroup['indikator'] ?? [] as $ind)
+                                                <tr class="hover:bg-[#fafaf7]">
+                                                    <td class="px-3 py-3 text-center font-mono font-semibold tabular-nums whitespace-nowrap text-[#3f5249]">
+                                                        #{{ $ind['no'] }}
+                                                    </td>
+                                                    <td class="px-3.5 py-3 leading-relaxed text-[#10231b]">
+                                                        {{ $ind['uraian'] }}
+                                                    </td>
+                                                    <td class="px-3 py-3 text-center leading-snug text-[#3f5249]">
+                                                        {{ $ind['koord'] }}
+                                                    </td>
+                                                    <td class="px-3 py-3 text-center leading-snug text-[#3f5249]">
+                                                        {{ $ind['kolab'] }}
+                                                    </td>
+                                                    <td class="bg-[#f6f5f0]/45 px-2.5 py-3 text-center font-display text-sm font-bold tabular-nums text-[#10231b]">
+                                                        {{ $ind['l_2025'] }}
+                                                    </td>
+                                                    <td class="px-2.5 py-3 text-center tabular-nums text-[#3f5249]">
+                                                        {{ $ind['l_2024'] }}
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Kaki Modal Domain SPBE --}}
+            <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#d6ded7] bg-[#f8faf8] px-4 py-3 sm:px-7 sm:py-3.5">
+                <span class="text-xs text-[#3f5249]">
+                    <strong class="font-semibold text-[#10231b]">[ L ]</strong> = Level tingkat kematangan indikator SPBE (skala 1 s.d. 5)
+                </span>
+                <div class="flex w-full items-center justify-end sm:w-auto">
+                    <button type="button"
+                            data-close-modal
+                            class="talas-transition inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg bg-[#1b4332] px-5 text-xs font-semibold text-white hover:bg-[#143325]">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+@endif

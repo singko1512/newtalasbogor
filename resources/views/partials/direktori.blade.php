@@ -131,6 +131,13 @@
                                         <i data-lucide="server" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
                                         <span>Sebaran Server &amp; Layanan</span>
                                     </a>
+                                    <a href="{{ $meta['assesment_url'] }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
+                                        <i data-lucide="check-circle-2" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                        <span>Asesmen Layanan</span>
+                                    </a>
                                 </div>
                             </div>
                         @else
@@ -153,9 +160,14 @@
                                     @if ($tabKey === 'website' && ! empty($tabData['scoreweb_links']))
                                         <div class="flex shrink-0 flex-wrap items-center gap-2">
                                             @foreach ($tabData['scoreweb_links'] as $scoreLink)
-                                                <a href="{{ $scoreLink['url'] }}"
-                                                   target="_blank"
-                                                   rel="noopener noreferrer"
+                                                @php
+                                                    $scoreHref = ! empty($scoreLink['route']) && \Illuminate\Support\Facades\Route::has($scoreLink['route'])
+                                                        ? route($scoreLink['route'])
+                                                        : $scoreLink['url'];
+                                                    $isExternalScore = str_starts_with((string) $scoreHref, 'http://') || str_starts_with((string) $scoreHref, 'https://');
+                                                @endphp
+                                                <a href="{{ $scoreHref }}"
+                                                   @if ($isExternalScore) target="_blank" rel="noopener noreferrer" @endif
                                                    class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
                                                     <i data-lucide="bar-chart-3" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
                                                     <span>{{ $scoreLink['label'] }}</span>

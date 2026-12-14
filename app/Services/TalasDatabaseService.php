@@ -632,7 +632,15 @@ class TalasDatabaseService
      * @return array{
      *     total_aspek: int,
      *     total_indikator: int,
-     *     domains: array<int, float>
+     *     domains: array<int, float>,
+     *     aspek_scores: array<int, float>,
+     *     indicators: array<int, array{
+     *         uraian: string,
+     *         kolab: string,
+     *         koord: string|null,
+     *         l_2025: int,
+     *         l_2024: int|null
+     *     }>
      * }|null
      */
     private function loadSpbeMetrics(): ?array
@@ -659,10 +667,69 @@ class TalasDatabaseService
             return null;
         }
 
+        $aspekScores = [];
+        if (Schema::hasColumns('app_md_spbeaspek', ['id_spbeaspek', 'val_spbeaspek'])) {
+            $aspekRows = DB::table('app_md_spbeaspek')
+                ->select(['id_spbeaspek', 'val_spbeaspek'])
+                ->where('flag_del', 0)
+                ->orderBy('id_spbeaspek')
+                ->get();
+
+            foreach ($aspekRows as $aspekRow) {
+                $aspekScores[(int) $aspekRow->id_spbeaspek] = (float) $aspekRow->val_spbeaspek;
+            }
+        }
+
+        $bidangSubNames = [];
+        if ($this->hasLegacyTable('app_md_bidangsub') && Schema::hasColumns('app_md_bidangsub', ['id_bidangsub', 'name_bidangsub'])) {
+            $subRows = DB::table('app_md_bidangsub')
+                ->select(['id_bidangsub', 'name_bidangsub'])
+                ->where('flag_del', 0)
+                ->get();
+            foreach ($subRows as $subRow) {
+                $bidangSubNames[(int) $subRow->id_bidangsub] = trim((string) $subRow->name_bidangsub);
+            }
+        }
+
+        $scores2024 = [];
+        if ($this->hasLegacyTable('app_md_spbeindikator2024') && Schema::hasColumns('app_md_spbeindikator2024', ['id_spbeindikator', 'val_hasilspbe'])) {
+            $rows2024 = DB::table('app_md_spbeindikator2024')
+                ->select(['id_spbeindikator', 'val_hasilspbe'])
+                ->where('flag_del', 0)
+                ->get();
+            foreach ($rows2024 as $row2024) {
+                $scores2024[(int) $row2024->id_spbeindikator] = (int) $row2024->val_hasilspbe;
+            }
+        }
+
+        $indicators = [];
+        if (Schema::hasColumns('app_md_spbeindikator', ['id_spbeindikator', 'name_spbeindikator', 'id_bidangsub', 'comt_kolab', 'val_hasilspbe'])) {
+            $indikatorRows = DB::table('app_md_spbeindikator')
+                ->select(['id_spbeindikator', 'name_spbeindikator', 'id_bidangsub', 'comt_kolab', 'val_hasilspbe'])
+                ->where('flag_del', 0)
+                ->orderBy('id_spbeindikator')
+                ->get();
+
+            foreach ($indikatorRows as $indRow) {
+                $indId = (int) $indRow->id_spbeindikator;
+                $subId = (int) ($indRow->id_bidangsub ?? 0);
+                $kolabRaw = trim((string) ($indRow->comt_kolab ?? '-'));
+                $indicators[$indId] = [
+                    'uraian' => trim((string) $indRow->name_spbeindikator),
+                    'kolab' => $kolabRaw !== '' ? $kolabRaw : '-',
+                    'koord' => $bidangSubNames[$subId] ?? null,
+                    'l_2025' => (int) $indRow->val_hasilspbe,
+                    'l_2024' => $scores2024[$indId] ?? null,
+                ];
+            }
+        }
+
         return [
             'total_aspek' => $totalAspek,
             'total_indikator' => $totalIndikator,
             'domains' => $domains,
+            'aspek_scores' => $aspekScores,
+            'indicators' => $indicators,
         ];
     }
 
@@ -786,7 +853,13 @@ class TalasDatabaseService
 
     /**
      * @param  array<string, mixed>  $talas
-     * @param  array{total_aspek: int, total_indikator: int, domains: array<int, float>}  $spbeData
+     * @param  array{
+     *     total_aspek: int,
+     *     total_indikator: int,
+     *     domains: array<int, float>,
+     *     aspek_scores?: array<int, float>,
+     *     indicators?: array<int, array{uraian: string, kolab: string, koord: string|null, l_2025: int, l_2024: int|null}>
+     * }  $spbeData
      * @return array<string, mixed>
      */
     private function applySpbeMetrics(array $talas, array $spbeData): array
@@ -809,6 +882,37 @@ class TalasDatabaseService
                 $delta = $dbValue - $prevValue;
                 $talas['spbe']['domain_ringkas'][$idx]['nilai_2025'] = number_format($dbValue, 2, ',', '');
                 $talas['spbe']['domain_ringkas'][$idx]['selisih'] = ($delta > 0 ? '+' : '').number_format($delta, 2, ',', '');
+            }
+        }
+
+        $aspekScores = $spbeData['aspek_scores'] ?? [];
+        $indicators = $spbeData['indicators'] ?? [];
+
+        foreach ($talas['spbe']['domain_detail'] ?? [] as $domainId => $domainMeta) {
+            foreach ($domainMeta['aspek'] ?? [] as $aspekIdx => $aspekMeta) {
+                $aspekId = (int) ($aspekMeta['id'] ?? 0);
+                if (isset($aspekScores[$aspekId])) {
+                    $talas['spbe']['domain_detail'][$domainId]['aspek'][$aspekIdx]['nilai'] = number_format($aspekScores[$aspekId], 2, '.', '');
+                }
+
+                foreach ($aspekMeta['indikator'] ?? [] as $indIdx => $indMeta) {
+                    $indNo = (int) ($indMeta['no'] ?? 0);
+                    if (! isset($indicators[$indNo])) {
+                        continue;
+                    }
+
+                    $dbInd = $indicators[$indNo];
+                    $talas['spbe']['domain_detail'][$domainId]['aspek'][$aspekIdx]['indikator'][$indIdx]['uraian'] = $dbInd['uraian'];
+                    $talas['spbe']['domain_detail'][$domainId]['aspek'][$aspekIdx]['indikator'][$indIdx]['kolab'] = $dbInd['kolab'];
+                    $talas['spbe']['domain_detail'][$domainId]['aspek'][$aspekIdx]['indikator'][$indIdx]['l_2025'] = $dbInd['l_2025'];
+
+                    if ($dbInd['koord'] !== null && $dbInd['koord'] !== '') {
+                        $talas['spbe']['domain_detail'][$domainId]['aspek'][$aspekIdx]['indikator'][$indIdx]['koord'] = $dbInd['koord'];
+                    }
+                    if ($dbInd['l_2024'] !== null) {
+                        $talas['spbe']['domain_detail'][$domainId]['aspek'][$aspekIdx]['indikator'][$indIdx]['l_2024'] = $dbInd['l_2024'];
+                    }
+                }
             }
         }
 
@@ -968,6 +1072,197 @@ class TalasDatabaseService
         }
 
         return trim((string) preg_replace('#^https?://#i', '', $cleaned), "/ \t\n\r\0\x0B");
+    }
+
+    /** @var array<int, array<string, mixed>>|null */
+    private static ?array $snapshotInstansiCache = null;
+
+    /**
+     * Ambil data penilaian pengelolaan website pemerintah (Scoreweb) berdasarkan kategori wilayah.
+     *
+     * Rumus resmi TALAS BOGOR:
+     * - Nilai1 = Jumlah Konten * 60%
+     * - Nilai2 = Jumlah Inovasi * 100 * 40%
+     * - Total  = Nilai1 + Nilai2
+     *
+     * @return array<int, array{
+     *     no: int,
+     *     id: int,
+     *     instansi: string,
+     *     website: string,
+     *     website_url: string|null,
+     *     konten: int,
+     *     update_iso: string,
+     *     update_label: string,
+     *     inovasi: int,
+     *     nilai1: float,
+     *     nilai2: float,
+     *     total: float,
+     *     nilai1_label: string,
+     *     nilai2_label: string,
+     *     total_label: string
+     * }>
+     */
+    public function getScorewebRows(string $webType = 'KECAMATAN'): array
+    {
+        $normalizedType = strtoupper(trim($webType));
+        $rawRows = $this->loadRawScorewebInstansi($normalizedType);
+
+        $rows = [];
+        foreach ($rawRows as $index => $raw) {
+            $website = $this->normalizeDomain((string) ($raw['opd_web'] ?? ''));
+            $konten = max(0, (int) ($raw['jum_konten'] ?? 0));
+            $inovasi = max(0, (int) ($raw['jum_inovasi'] ?? 0));
+
+            $nilai1 = round($konten * 0.6, 1);
+            $nilai2 = round($inovasi * 100 * 0.4, 1);
+            $total = round($nilai1 + $nilai2, 1);
+
+            [$updateIso, $updateLabel] = $this->formatScorewebDate((string) ($raw['last_update'] ?? ''));
+
+            $rows[] = [
+                'no' => $index + 1,
+                'id' => (int) ($raw['id_instansi'] ?? ($index + 1)),
+                'instansi' => trim((string) ($raw['name_instansi'] ?? '-')),
+                'website' => $website,
+                'website_url' => $website !== '' ? 'https://'.$website : null,
+                'konten' => $konten,
+                'update_iso' => $updateIso,
+                'update_label' => $updateLabel,
+                'inovasi' => $inovasi,
+                'nilai1' => $nilai1,
+                'nilai2' => $nilai2,
+                'total' => $total,
+                'nilai1_label' => $this->formatScoreNumber($nilai1),
+                'nilai2_label' => $this->formatScoreNumber($nilai2),
+                'total_label' => $this->formatScoreNumber($total),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function loadRawScorewebInstansi(string $normalizedType): array
+    {
+        if (
+            $this->hasLegacyTable('app_md_instansi')
+            && Schema::hasColumns('app_md_instansi', [
+                'id_instansi',
+                'name_instansi',
+                'type_instansi',
+                'opd_web',
+                'jum_konten',
+                'jum_inovasi',
+                'last_update',
+                'flag_del',
+            ])
+        ) {
+            $dbRows = DB::table('app_md_instansi')
+                ->select(['id_instansi', 'name_instansi', 'type_instansi', 'opd_web', 'jum_konten', 'jum_inovasi', 'last_update'])
+                ->where('flag_del', 0)
+                ->where('type_instansi', $normalizedType)
+                ->orderBy('id_instansi')
+                ->get();
+
+            if ($dbRows->isNotEmpty()) {
+                return $dbRows
+                    ->map(static fn (object $row): array => [
+                        'id_instansi' => (int) $row->id_instansi,
+                        'name_instansi' => (string) $row->name_instansi,
+                        'type_instansi' => (string) $row->type_instansi,
+                        'opd_web' => (string) ($row->opd_web ?? ''),
+                        'jum_konten' => (int) ($row->jum_konten ?? 0),
+                        'jum_inovasi' => (int) ($row->jum_inovasi ?? 0),
+                        'last_update' => (string) ($row->last_update ?? ''),
+                    ])
+                    ->values()
+                    ->all();
+            }
+        }
+
+        if (self::$snapshotInstansiCache === null) {
+            self::$snapshotInstansiCache = $this->readSnapshotInstansiFallback();
+        }
+
+        $filtered = array_filter(
+            self::$snapshotInstansiCache,
+            static fn (array $item): bool => (int) ($item['flag_del'] ?? 0) === 0
+                && strtoupper((string) ($item['type_instansi'] ?? '')) === $normalizedType,
+        );
+
+        usort(
+            $filtered,
+            static fn (array $a, array $b): int => ((int) ($a['id_instansi'] ?? 0)) <=> ((int) ($b['id_instansi'] ?? 0)),
+        );
+
+        return array_values($filtered);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function readSnapshotInstansiFallback(): array
+    {
+        $candidates = [
+            database_path('snapshots/talas_latest.json.gz'),
+            database_path('snapshots/talas_baseline.json.gz'),
+        ];
+
+        foreach ($candidates as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+
+            $compressed = @file_get_contents($path);
+            if ($compressed === false) {
+                continue;
+            }
+
+            $decodedJson = @gzdecode($compressed);
+            if ($decodedJson === false) {
+                continue;
+            }
+
+            $payload = json_decode($decodedJson, true);
+            if (is_array($payload) && isset($payload['legacy']['app_md_instansi']) && is_array($payload['legacy']['app_md_instansi'])) {
+                /** @var array<int, array<string, mixed>> $instansiRows */
+                $instansiRows = $payload['legacy']['app_md_instansi'];
+
+                return $instansiRows;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function formatScorewebDate(string $rawDate): array
+    {
+        $trimmed = trim($rawDate);
+        if ($trimmed === '' || str_starts_with($trimmed, '0000-00-00')) {
+            return ['', '-'];
+        }
+
+        $timestamp = strtotime($trimmed);
+        if ($timestamp === false) {
+            return ['', $trimmed];
+        }
+
+        return [date('Y-m-d', $timestamp), date('d/m/Y', $timestamp)];
+    }
+
+    private function formatScoreNumber(float $value): string
+    {
+        if (abs($value - round($value)) < 0.001) {
+            return (string) (int) round($value);
+        }
+
+        return number_format($value, 1, '.', '');
     }
 
     private function nullableCleanString(mixed $value): ?string

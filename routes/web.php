@@ -9,6 +9,7 @@ use App\Http\Controllers\Pegawai\NotificationController as PegawaiNotificationCo
 use App\Http\Controllers\Pegawai\ProfileController as PegawaiProfileController;
 use App\Http\Controllers\Pegawai\TicketController as PegawaiTicketController;
 use App\Http\Controllers\PortalAuthController;
+use App\Http\Controllers\ScorewebController;
 use App\Http\Controllers\Shared\AttachmentController;
 use App\Http\Controllers\Shared\LookupController;
 use App\Http\Controllers\Shared\TicketReplyController;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Beranda Publik TALAS BOGOR (beserta modal login & captcha bawaan)
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
+Route::get('/scoreweb/kecamatan', [ScorewebController::class, 'kecamatan'])->name('scoreweb.kecamatan');
 Route::get('/login', [PortalAuthController::class, 'showLogin'])->name('login');
 Route::get('/portal/captcha', [PortalAuthController::class, 'captcha'])->name('portal.captcha');
 Route::post('/portal/login', [PortalAuthController::class, 'login'])->name('portal.login');

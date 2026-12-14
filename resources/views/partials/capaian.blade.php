@@ -78,27 +78,49 @@
                         <div class="border-b border-[#e5ebe6] bg-white">
                             <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-2.5 sm:px-6">
                                 <h4 class="text-xs font-bold text-[#10231b]">Rekapitulasi Nilai 4 Domain SPBE ({{ $spbe['tahun'] ?? '2025' }})</h4>
-                                <span class="text-xs text-[#3f5249]">Skala 0-5 &middot; perbandingan 2024 ke {{ $spbe['tahun'] ?? '2025' }}</span>
+                                <span class="text-xs text-[#3f5249]">Skala 0-5 &middot; klik domain untuk rincian indikator</span>
                             </div>
-                            <dl data-scroll-stagger class="grid grid-cols-2 border-t border-[#e5ebe6] sm:grid-cols-4">
+                            <div data-scroll-stagger class="grid grid-cols-2 border-t border-[#e5ebe6] sm:grid-cols-4">
                                 @foreach ($spbe['domain_ringkas'] as $dom)
                                     @php
+                                        $domainId = (int) ($dom['id'] ?? $loop->iteration);
+                                        $domainMeta = $spbe['domain_detail'][$domainId] ?? [];
+                                        $domainKode = (string) ($domainMeta['kode'] ?? ('Domain '.$domainId));
+                                        $domainCakupan = (string) ($dom['cakupan'] ?? ($domainMeta['cakupan'] ?? ''));
                                         $domNumeric = (float) str_replace(',', '.', (string) ($dom['nilai_2025'] ?? '0'));
                                         $domBarPct = min(100, max(0, round(($domNumeric / 5.0) * 100, 1)));
                                     @endphp
-                                    <div class="px-4 py-3.5 sm:px-5 {{ $loop->index % 2 === 0 ? 'border-r border-[#e5ebe6]' : '' }} {{ $loop->index < 2 ? 'border-b border-[#e5ebe6] sm:border-b-0' : '' }} {{ ! $loop->last ? 'sm:border-r sm:border-[#e5ebe6]' : '' }}">
-                                        <dt class="text-xs font-semibold leading-snug text-[#10231b]">{{ $dom['domain'] }}</dt>
-                                        <dd class="mt-0.5 text-xs tabular-nums text-[#3f5249]">Bobot {{ $dom['bobot'] }}</dd>
-                                        <dd class="mt-2.5 flex items-baseline justify-between gap-2">
-                                            <span class="font-display text-lg font-bold leading-none tabular-nums text-[#10231b]">{{ $dom['nilai_2025'] }}</span>
-                                            <span class="text-xs font-semibold tabular-nums {{ str_starts_with($dom['selisih'], '+') ? 'text-[#166534]' : (str_starts_with($dom['selisih'], '-') ? 'text-[#991b1b]' : 'text-[#3f5249]') }}">{{ $dom['selisih'] }}</span>
-                                        </dd>
-                                        <div class="mt-2 h-1 w-full overflow-hidden rounded-xs bg-[#e5ebe6]" aria-hidden="true">
-                                            <span data-domain-progress="{{ $domBarPct }}%" class="block h-full origin-left rounded-xs bg-[#1b4332] will-change-transform" style="width: {{ $domBarPct }}%"></span>
+                                    <button type="button"
+                                            data-open-spbe-domain-modal
+                                            data-spbe-domain-id="{{ $domainId }}"
+                                            data-spbe-domain-kode="{{ $domainKode }}"
+                                            data-spbe-domain-nama="{{ $dom['domain'] }}"
+                                            data-spbe-domain-bobot="Bobot {{ $dom['bobot'] }}"
+                                            data-spbe-domain-cakupan="{{ $domainCakupan }}"
+                                            data-spbe-domain-nilai="{{ $dom['nilai_2025'] }}"
+                                            data-spbe-domain-selisih="{{ $dom['selisih'] }}"
+                                            aria-haspopup="dialog"
+                                            aria-controls="modal-detail-domain-spbe"
+                                            class="talas-transition group flex w-full cursor-pointer flex-col justify-between px-4 py-3.5 text-left hover:bg-[#fafaf7] focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1b4332] sm:px-5 {{ $loop->index % 2 === 0 ? 'border-r border-[#e5ebe6]' : '' }} {{ $loop->index < 2 ? 'border-b border-[#e5ebe6] sm:border-b-0' : '' }} {{ ! $loop->last ? 'sm:border-r sm:border-[#e5ebe6]' : '' }}">
+                                        <div>
+                                            <span class="flex items-start justify-between gap-1.5">
+                                                <span class="text-xs font-semibold leading-snug text-[#10231b] group-hover:text-[#1b4332]">{{ $dom['domain'] }}</span>
+                                                <i data-lucide="chevron-right" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8fa399] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[#1b4332]" aria-hidden="true"></i>
+                                            </span>
+                                            <span class="mt-0.5 block text-xs tabular-nums text-[#3f5249]">Bobot {{ $dom['bobot'] }}</span>
                                         </div>
-                                    </div>
+                                        <div class="w-full">
+                                            <span class="mt-2.5 flex items-baseline justify-between gap-2">
+                                                <span class="font-display text-lg font-bold leading-none tabular-nums text-[#10231b]">{{ $dom['nilai_2025'] }}</span>
+                                                <span class="text-xs font-semibold tabular-nums {{ str_starts_with($dom['selisih'], '+') ? 'text-[#166534]' : (str_starts_with($dom['selisih'], '-') ? 'text-[#991b1b]' : 'text-[#3f5249]') }}">{{ $dom['selisih'] }}</span>
+                                            </span>
+                                            <span class="mt-2 block h-1 w-full overflow-hidden rounded-xs bg-[#e5ebe6]" aria-hidden="true">
+                                                <span data-domain-progress="{{ $domBarPct }}%" class="block h-full origin-left rounded-xs bg-[#1b4332] will-change-transform" style="width: {{ $domBarPct }}%"></span>
+                                            </span>
+                                        </div>
+                                    </button>
                                 @endforeach
-                            </dl>
+                            </div>
                         </div>
                     @endif
 
@@ -171,37 +193,69 @@
                         </table>
                     </div>
 
-                    {{-- Rujukan & Dokumen Resmi SPBE --}}
-                    @if (! empty($spbe['regulasi_tautan']))
-                        @php
-                            $spbeDocs = ! empty($spbe['url'])
-                                ? collect($spbe['regulasi_tautan'])->reject(fn ($item) => ($item['url'] ?? '') === $spbe['url'])->values()->all()
-                                : $spbe['regulasi_tautan'];
-                            $regulasiOddTotal = count($spbeDocs) % 2 === 1;
-                        @endphp
-                        <div class="border-t border-[#e5ebe6] bg-[#fafaf7] px-5 py-4 sm:px-6">
-                            <h4 class="text-xs font-bold text-[#10231b]">Rujukan &amp; Dokumen Resmi SPBE</h4>
-                            <ul class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                @foreach ($spbeDocs as $regLink)
-                                    @php
-                                        $isPdfDoc = str_ends_with(strtolower($regLink['url']), '.pdf');
-                                    @endphp
-                                    <li class="{{ $loop->first && $regulasiOddTotal ? 'sm:col-span-2' : '' }}">
-                                        <a href="{{ $regLink['url'] }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer"
-                                           class="talas-transition flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#dce4de] bg-white px-3.5 py-2 text-xs font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                            <i data-lucide="{{ $isPdfDoc ? 'file-text' : 'globe' }}"
-                                               class="h-4 w-4 shrink-0 {{ $isPdfDoc ? 'text-[#784f14]' : 'text-[#1b4332]' }}"
-                                               aria-hidden="true"></i>
-                                            <span class="min-w-0 leading-snug">{{ $regLink['label'] }}</span>
-                                            <span class="sr-only"> (buka di tab baru)</span>
-                                        </a>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @endif
+                    <div>
+                        {{-- Rujukan & Dokumen Tambahan (Atas) --}}
+                        @if (! empty($spbe['rujukan_atas']['tautan']))
+                            @php
+                                $spbeUpperDocs = $spbe['rujukan_atas']['tautan'];
+                                $upperOddTotal = count($spbeUpperDocs) % 2 === 1;
+                            @endphp
+                            <div class="border-t border-[#e5ebe6] bg-[#fafaf7] px-5 py-4 sm:px-6">
+                                <h4 class="text-xs font-bold text-[#10231b]">{{ $spbe['rujukan_atas']['judul'] ?? 'Rujukan & Dokumen Resmi SPBE' }}</h4>
+                                <ul class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    @foreach ($spbeUpperDocs as $upperLink)
+                                        @php
+                                            $isUpperPdfDoc = str_ends_with(strtolower($upperLink['url']), '.pdf');
+                                        @endphp
+                                        <li class="{{ $loop->first && $upperOddTotal ? 'sm:col-span-2' : '' }}">
+                                            <a href="{{ $upperLink['url'] }}"
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                               class="talas-transition flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#dce4de] bg-white px-3.5 py-2 text-xs font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
+                                                <i data-lucide="{{ $isUpperPdfDoc ? 'file-text' : 'globe' }}"
+                                                   class="h-4 w-4 shrink-0 {{ $isUpperPdfDoc ? 'text-[#784f14]' : 'text-[#1b4332]' }}"
+                                                   aria-hidden="true"></i>
+                                                <span class="min-w-0 leading-snug">{{ $upperLink['label'] }}</span>
+                                                <span class="sr-only"> (buka di tab baru)</span>
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        {{-- Rujukan & Dokumen Resmi SPBE --}}
+                        @if (! empty($spbe['regulasi_tautan']))
+                            @php
+                                $spbeDocs = ! empty($spbe['url'])
+                                    ? collect($spbe['regulasi_tautan'])->reject(fn ($item) => ($item['url'] ?? '') === $spbe['url'])->values()->all()
+                                    : $spbe['regulasi_tautan'];
+                                $regulasiOddTotal = count($spbeDocs) % 2 === 1;
+                            @endphp
+                            <div class="border-t border-[#e5ebe6] bg-[#fafaf7] px-5 py-4 sm:px-6">
+                                <h4 class="text-xs font-bold text-[#10231b]">Rujukan &amp; Dokumen Resmi SPBE</h4>
+                                <ul class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    @foreach ($spbeDocs as $regLink)
+                                        @php
+                                            $isPdfDoc = str_ends_with(strtolower($regLink['url']), '.pdf');
+                                        @endphp
+                                        <li class="{{ $loop->first && $regulasiOddTotal ? 'sm:col-span-2' : '' }}">
+                                            <a href="{{ $regLink['url'] }}"
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                               class="talas-transition flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#dce4de] bg-white px-3.5 py-2 text-xs font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
+                                                <i data-lucide="{{ $isPdfDoc ? 'file-text' : 'globe' }}"
+                                                   class="h-4 w-4 shrink-0 {{ $isPdfDoc ? 'text-[#784f14]' : 'text-[#1b4332]' }}"
+                                                   aria-hidden="true"></i>
+                                                <span class="min-w-0 leading-snug">{{ $regLink['label'] }}</span>
+                                                <span class="sr-only"> (buka di tab baru)</span>
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                    </div>
                 </article>
 
                 {{-- Panel Kanan: Perkembangan Smart City & Distribusi 7 Dimensi --}}
@@ -657,12 +711,19 @@
                                 </div>
 
                                 <div class="mt-5 flex flex-col items-start gap-0.5 border-t border-[#e5ebe6] pt-2.5">
-                                    <a href="{{ $mod['url'] }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
+                                    @php
+                                        $modPrimaryHref = ! empty($mod['route']) && \Illuminate\Support\Facades\Route::has($mod['route'])
+                                            ? route($mod['route'])
+                                            : $mod['url'];
+                                        $isModPrimaryExternal = str_starts_with((string) $modPrimaryHref, 'http://') || str_starts_with((string) $modPrimaryHref, 'https://');
+                                    @endphp
+                                    <a href="{{ $modPrimaryHref }}"
+                                       @if ($isModPrimaryExternal) target="_blank" rel="noopener noreferrer" @endif
                                        class="-my-0.5 inline-flex min-h-[44px] items-center py-1.5 text-xs font-semibold text-[#1b4332] hover:text-[#0b2017] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
                                         <span>{{ $modMeta['cta'] }}</span>
-                                        <span class="sr-only"> (buka di tab baru)</span>
+                                        @if ($isModPrimaryExternal)
+                                            <span class="sr-only"> (buka di tab baru)</span>
+                                        @endif
                                     </a>
 
                                     @if (! empty($mod['tautan_sekunder']['url']))

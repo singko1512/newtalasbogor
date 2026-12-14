@@ -232,7 +232,7 @@ const createNode = (tag, className, text) => {
 const safeExternalLink = (href, text, className, fallbackHref = '#direktori') => {
     const link = createNode('a', className, text);
     const trimmed = String(href || '').trim();
-    if (/^https?:\/\//i.test(trimmed)) {
+    if (/^(\/(?!\/)|https?:\/\/)/i.test(trimmed)) {
         link.href = trimmed;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -899,13 +899,15 @@ function initMotionEntrance() {
         if (!targetWidth) {
             return;
         }
-        bar.style.width = '0%';
+        bar.style.width = targetWidth;
+        bar.style.transformOrigin = 'left center';
+        const observeTarget = bar.parentElement || bar;
         inView(
-            bar,
+            observeTarget,
             () => {
                 animate(
                     bar,
-                    { width: ['0%', targetWidth] },
+                    { scaleX: [0, 1] },
                     { duration: 0.65, delay: Math.min(index * 0.05, 0.25), ease: [0.16, 1, 0.3, 1] },
                 );
             },
@@ -1699,6 +1701,7 @@ function initDirectoryController() {
 function initModals(closeMobileNav) {
     const serviceModal = document.querySelector('[data-modal="service"]');
     const portalModal = document.querySelector('[data-modal="portal"]');
+    const spbeDomainModal = document.querySelector('[data-modal="spbe-domain"]');
     let activeModal = null;
     let lastFocusedElement = null;
 
@@ -2004,6 +2007,61 @@ function initModals(closeMobileNav) {
             if (modalBtn instanceof HTMLElement) {
                 modalBtn.click();
             }
+        });
+    });
+
+    const populateSpbeDomainModal = (btn) => {
+        if (!spbeDomainModal) {
+            return;
+        }
+        const domainId = btn.getAttribute('data-spbe-domain-id') || '1';
+        const setField = (selector, value) => {
+            const el = spbeDomainModal.querySelector(selector);
+            if (el) {
+                el.textContent = value || '';
+            }
+        };
+
+        const cakupan = btn.getAttribute('data-spbe-domain-cakupan') || '';
+        const selisih = btn.getAttribute('data-spbe-domain-selisih') || '';
+
+        setField('[data-modal-spbe-kode]', btn.getAttribute('data-spbe-domain-kode') || `Domain ${domainId}`);
+        setField('[data-modal-spbe-nama]', btn.getAttribute('data-spbe-domain-nama') || 'Domain SPBE');
+        setField('[data-modal-spbe-bobot]', btn.getAttribute('data-spbe-domain-bobot') || '');
+        setField('[data-modal-spbe-cakupan]', cakupan);
+        setField('[data-modal-spbe-nilai]', btn.getAttribute('data-spbe-domain-nilai') || '');
+        setField('[data-modal-spbe-selisih]', selisih);
+
+        const cakupanSep = spbeDomainModal.querySelector('[data-modal-spbe-cakupan-sep]');
+        const cakupanEl = spbeDomainModal.querySelector('[data-modal-spbe-cakupan]');
+        if (cakupanSep && cakupanEl) {
+            const hideCakupan = cakupan.trim() === '';
+            cakupanSep.classList.toggle('hidden', hideCakupan);
+            cakupanEl.classList.toggle('hidden', hideCakupan);
+        }
+
+        const selisihEl = spbeDomainModal.querySelector('[data-modal-spbe-selisih]');
+        if (selisihEl) {
+            selisihEl.classList.remove('text-[#166534]', 'text-[#991b1b]', 'text-[#3f5249]');
+            if (selisih.startsWith('+')) {
+                selisihEl.classList.add('text-[#166534]');
+            } else if (selisih.startsWith('-')) {
+                selisihEl.classList.add('text-[#991b1b]');
+            } else {
+                selisihEl.classList.add('text-[#3f5249]');
+            }
+        }
+
+        spbeDomainModal.querySelectorAll('[data-spbe-domain-panel]').forEach((panel) => {
+            const isTarget = panel.getAttribute('data-spbe-domain-panel') === domainId;
+            panel.classList.toggle('hidden', !isTarget);
+        });
+    };
+
+    document.querySelectorAll('[data-open-spbe-domain-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            populateSpbeDomainModal(btn);
+            openModal(spbeDomainModal, btn);
         });
     });
 

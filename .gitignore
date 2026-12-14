@@ -17,3 +17,5 @@ auth.json
 .agents/
 .mcp.json
 boost.json
+
+/database/import/

@@ -160,13 +160,16 @@ class LandingPageTest extends TestCase
         $this->assertTrue($servicesPayload['siklus-pengembangan-aplikasi']['has_dedicated_sop']);
         $this->assertSame(['SOP 01'], collect($servicesPayload['siklus-pengembangan-aplikasi']['dokumen_sop'])->pluck('kode')->all());
         $this->assertSame(
-            'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_05.pdf',
+            '/upl/soplayanan/SOP_PA_05.pdf',
             collect($servicesPayload['domain-bogorkab']['dokumen_sop'])->first()['url'] ?? null,
         );
         $this->assertSame(
-            'https://talas.bogorkab.go.id/upl/soplayanan/SOP_PA_10.pdf',
+            '/upl/soplayanan/SOP_PA_10.pdf',
             collect($servicesPayload['pengaktifan-domain']['dokumen_sop'])->first()['url'] ?? null,
         );
+        for ($sopNum = 1; $sopNum <= 10; $sopNum++) {
+            $this->assertFileExists(public_path(sprintf('upl/soplayanan/SOP_PA_%02d.pdf', $sopNum)));
+        }
         $this->assertNotEmpty($servicesPayload['pemulihan-website']['alur']);
     }
 
@@ -192,11 +195,38 @@ class LandingPageTest extends TestCase
         $response->assertSee('Rekapitulasi Nilai 4 Domain SPBE (2025)');
         $response->assertSee('4,80');
         $response->assertSee('3,181');
+        $response->assertSee('data-open-spbe-domain-modal', false);
+        $response->assertSee('id="modal-detail-domain-spbe"', false);
+        $response->assertSee('data-spbe-domain-panel="1"', false);
+        $response->assertSee('data-spbe-domain-panel="2"', false);
+        $response->assertSee('data-spbe-domain-panel="3"', false);
+        $response->assertSee('data-spbe-domain-panel="4"', false);
+        $response->assertSee('ASPEK KEBIJAKAN INTERNAL TATA KELOLA SPBE');
+        $response->assertSee('ASPEK PERENCANAAN STRATEGIS SPBE');
+        $response->assertSee('ASPEK PENERAPAN MANAJEMEN SPBE');
+        $response->assertSee('ASPEK LAYANAN PUBLIK BERBASIS ELEKTRONIK');
+        $response->assertSee('#1');
+        $response->assertSee('#47');
+        $response->assertSee('Katim Tata Kelola Aptika');
+        $response->assertSee('DPMPTSP');
         $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=spbe', false);
-        $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=perbupspbe', false);
-        $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=stpaspbe', false);
-        $response->assertSee('https://talas.bogorkab.go.id/upl/permen6/lampiran1_permen6_2025.pdf', false);
-        $response->assertSee('https://talas.bogorkab.go.id/upl/permen6/lampiran2_permen6_2025.pdf', false);
+        $response->assertSee('Hasil Penilaian SPBE');
+        $response->assertSee('/upl/tauval_2022.pdf', false);
+        $response->assertSee('/upl/tauval_2023.pdf', false);
+        $response->assertSee('/upl/tauval_2024.pdf', false);
+        $response->assertSee('/upl/tauval_2025.pdf', false);
+        $response->assertSee('/upl/perbup63/perbup_63_2020.pdf', false);
+        $response->assertSee('/upl/permen6/permen_6_2025.pdf', false);
+        foreach ([
+            'upl/tauval_2022.pdf',
+            'upl/tauval_2023.pdf',
+            'upl/tauval_2024.pdf',
+            'upl/tauval_2025.pdf',
+            'upl/perbup63/perbup_63_2020.pdf',
+            'upl/permen6/permen_6_2025.pdf',
+        ] as $localSpbePdf) {
+            $this->assertFileExists(public_path($localSpbePdf));
+        }
 
         // Regulasi, surat evaluasi, & komponen Smart City resmi
         $response->assertDontSee('Halaman Smart City');
@@ -209,6 +239,8 @@ class LandingPageTest extends TestCase
         $response->assertSee('B-1478/DJAI/AI.01.02/11/2024');
 
         // Dashboard Layanan, Scoreweb, & riwayat Desa.id (ringkasan basis data & sifat aplikasi sudah dihapus)
+        $response->assertSee('Sebaran Server &amp; Layanan', false);
+        $response->assertSee('Asesmen Layanan');
         $response->assertSee('Asesmen 57 Layanan');
         $response->assertSee('xpage=assesment', false);
         $response->assertDontSee('Rekapitulasi Basis Data');

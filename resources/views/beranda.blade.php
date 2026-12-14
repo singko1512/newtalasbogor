@@ -50,6 +50,7 @@
     ])
     @include('partials.modals', [
         'meta' => $meta,
+        'spbe' => $spbe,
         'portalRoles' => $portalRoles,
         'portalLoginOptions' => $portalLoginOptions ?? [],
         'sopArchiveUrl' => $sopArchiveUrl,
