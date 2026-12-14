@@ -281,10 +281,14 @@ class LandingPageTest extends TestCase
         $response->assertSee('B-1384/DJAI/AI.01.04/12/2023');
         $response->assertSee('B-1478/DJAI/AI.01.02/11/2024');
 
-        // Scoreweb, Asesmen Layanan, riwayat Desa.id, & pembersihan matriks ekosistem bawah
+        // Scoreweb, Asesmen Layanan, riwayat Desa.id, & tautan folder internal dashboardlayanan/chikiber
         $response->assertSee('Sebaran Server &amp; Layanan', false);
+        $response->assertSee('href="/dashboardlayanan"', false);
         $response->assertSee('Asesmen Layanan');
-        $response->assertSee('xpage=assesment', false);
+        $response->assertSee('/dashboardlayanan?xpage=assesment&amp;cdx=3cc5f84b04af9e19e8eeaeb6b1b8321a', false);
+        $response->assertSee('href="/chikiber"', false);
+        $response->assertDontSee('https://talas.bogorkab.go.id/dashboardlayanan', false);
+        $response->assertDontSee('https://talas.bogorkab.go.id/chikiber', false);
         $response->assertDontSee('Asesmen 57 Layanan');
         $response->assertDontSee('Rekapitulasi Basis Data');
         $response->assertDontSee('Rekapitulasi jumlah aplikasi domain bogorkab.go.id');

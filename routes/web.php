@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\BerandaController;
+use App\Http\Controllers\ChikiberController;
+use App\Http\Controllers\DashboardLayananController;
 use App\Http\Controllers\Pegawai\DashboardController as PegawaiDashboardController;
 use App\Http\Controllers\Pegawai\FaqController as PegawaiFaqController;
 use App\Http\Controllers\Pegawai\NotificationController as PegawaiNotificationController;
@@ -26,6 +28,10 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Beranda Publik TALAS BOGOR (beserta modal login & captcha bawaan)
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
+Route::get('/chikiber', [ChikiberController::class, 'index'])->name('chikiber.index');
+Route::get('/chikiber/index.php', [ChikiberController::class, 'index'])->name('chikiber.legacy');
+Route::get('/dashboardlayanan', [DashboardLayananController::class, 'index'])->name('dashboardlayanan.index');
+Route::get('/dashboardlayanan/index.php', [DashboardLayananController::class, 'index'])->name('dashboardlayanan.legacy');
 Route::get('/scoreweb/kecamatan', [ScorewebController::class, 'kecamatan'])->name('scoreweb.kecamatan');
 Route::get('/login', [PortalAuthController::class, 'showLogin'])->name('login');
 Route::get('/portal/captcha', [PortalAuthController::class, 'captcha'])->name('portal.captcha');

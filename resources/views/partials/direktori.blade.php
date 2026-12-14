@@ -122,18 +122,22 @@
 
                         {{-- Baris Konteks & Tautan Sub-Dashboard Resmi --}}
                         @if ($tabKey === 'aplikasi')
+                            @php
+                                $dashboardHref = $meta['dashboard_layanan_url'] ?? route('dashboardlayanan.index');
+                                $assesmentHref = $meta['assesment_url'] ?? route('dashboardlayanan.index', ['xpage' => 'assesment', 'cdx' => md5('assesment')]);
+                                $isExternalDashboard = str_starts_with((string) $dashboardHref, 'http://') || str_starts_with((string) $dashboardHref, 'https://');
+                                $isExternalAssesment = str_starts_with((string) $assesmentHref, 'http://') || str_starts_with((string) $assesmentHref, 'https://');
+                            @endphp
                             <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3 sm:px-5">
                                 <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
-                                    <a href="{{ $meta['dashboard_layanan_url'] }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
+                                    <a href="{{ $dashboardHref }}"
+                                       @if ($isExternalDashboard) target="_blank" rel="noopener noreferrer" @endif
                                        class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
                                         <i data-lucide="server" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
                                         <span>Sebaran Server &amp; Layanan</span>
                                     </a>
-                                    <a href="{{ $meta['assesment_url'] }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
+                                    <a href="{{ $assesmentHref }}"
+                                       @if ($isExternalAssesment) target="_blank" rel="noopener noreferrer" @endif
                                        class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
                                         <i data-lucide="check-circle-2" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
                                         <span>Asesmen Layanan</span>

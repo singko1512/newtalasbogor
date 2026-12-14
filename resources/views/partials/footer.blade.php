@@ -72,13 +72,17 @@
                 </h2>
                 <ul class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
                     @foreach ($tautanResmi as $tautan)
+                        @php
+                            $isExternalLink = str_starts_with((string) $tautan['url'], 'http://') || str_starts_with((string) $tautan['url'], 'https://');
+                        @endphp
                         <li>
                             <a href="{{ $tautan['url'] }}"
-                               target="_blank"
-                               rel="noopener noreferrer"
+                               @if ($isExternalLink) target="_blank" rel="noopener noreferrer" @endif
                                class="talas-transition flex min-h-[44px] items-center rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs font-medium text-[#c7d7cd] hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-[#e7c172]">
                                 <span>{{ $tautan['label'] }}</span>
-                                <span class="sr-only"> (buka di tab baru)</span>
+                                @if ($isExternalLink)
+                                    <span class="sr-only"> (buka di tab baru)</span>
+                                @endif
                             </a>
                         </li>
                     @endforeach
