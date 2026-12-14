@@ -31,13 +31,6 @@
                         <i data-lucide="chevron-left" class="h-4 w-4 shrink-0 text-[#1b4332]" aria-hidden="true"></i>
                         <span>Kembali ke Beranda</span>
                     </a>
-                    <a href="{{ $embedUrl }}"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="talas-transition hidden min-h-[44px] items-center gap-1.5 rounded-lg border border-[#cfd9d2] bg-white px-3.5 py-2 text-xs font-semibold text-[#1b4332] hover:border-[#1b4332] hover:bg-[#edf2ed] sm:inline-flex sm:text-[13px]">
-                        <i data-lucide="globe" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
-                        <span>Buka Tab Baru</span>
-                    </a>
                     <a href="{{ route('login') }}"
                        class="talas-transition hidden min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1b4332] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#143325] md:inline-flex">
                         <i data-lucide="log-in" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>

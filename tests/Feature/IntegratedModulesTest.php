@@ -98,6 +98,7 @@ class IntegratedModulesTest extends TestCase
         $response->assertSee('<iframe', false);
         $response->assertSee('https://devlop.bogorkab.go.id/index-skp/dashboard.php?page_code=D13k0m1nf0', false);
         $response->assertSee('Kembali ke Beranda');
+        $response->assertDontSee('Buka Tab Baru');
     }
 
     private function seedMinimalLegacyTables(): void
