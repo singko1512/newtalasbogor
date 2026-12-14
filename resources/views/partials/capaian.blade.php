@@ -642,23 +642,10 @@
                             </div>
 
                             <div class="mt-5 flex flex-wrap items-center gap-2.5 border-t border-white/12 pt-4">
-                                <a href="{{ $loginMod['url'] }}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
+                                <a href="{{ route('login') }}"
                                    class="talas-transition inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#d49b35] px-4 py-2 text-xs font-bold text-[#0b2017] hover:bg-[#e1aa44] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2c66d]">
                                     <span>Masuk Portal Operator</span>
-                                    <span class="sr-only"> (buka di tab baru)</span>
                                 </a>
-
-                                @if (! empty($loginMod['tautan_sekunder']['url']))
-                                    <a href="{{ $loginMod['tautan_sekunder']['url'] }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       class="talas-transition inline-flex min-h-[44px] items-center justify-center rounded-lg border border-white/25 px-3.5 py-2 text-xs font-semibold text-white hover:border-white/55 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2c66d]">
-                                        <span>{{ $loginMod['tautan_sekunder']['label'] }}</span>
-                                        <span class="sr-only"> (buka di tab baru)</span>
-                                    </a>
-                                @endif
                             </div>
                         </article>
                     @endif

@@ -187,8 +187,14 @@ class LandingPageTest extends TestCase
             'Survei Kepuasan Masyarakat',
             'Buka Dashboard SKM',
             'Akses &amp; Otorisasi Peran',
+            'href="'.route('login').'"',
             'Masuk Portal Operator',
         ], false);
+
+        $html = $response->getContent();
+        $this->assertIsString($html);
+        $this->assertSame(1, preg_match('/id="ekosistem".*?<\/section>/s', $html, $ekosistemMatches));
+        $this->assertStringNotContainsString('Login Admin Diskominfo', $ekosistemMatches[0]);
     }
 
     public function test_every_service_card_has_download_pdf_button_pointing_to_local_sop_file(): void

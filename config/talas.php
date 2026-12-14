@@ -475,10 +475,6 @@ return [
             'metrik' => '497 Akun Peran',
             'url' => 'https://talas.bogorkab.go.id/?slogin=1',
             'keterangan' => 'Akses operator SKPD (38), Kecamatan (40), Desa (416), dan Admin Diskominfo (3)',
-            'tautan_sekunder' => [
-                'label' => 'Login Admin Diskominfo',
-                'url' => 'https://talas.bogorkab.go.id/index.php?pgtype=admin',
-            ],
         ],
         [
             'kode' => 'sop',
