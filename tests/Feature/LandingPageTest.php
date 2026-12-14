@@ -51,8 +51,11 @@ class LandingPageTest extends TestCase
         $response->assertSee('Perkembangan Smart City');
         $response->assertSee('Scoreweb Kecamatan (40)');
         $response->assertSee('Scoreweb Kelurahan (19)');
+        $response->assertSee('Dashboard SKM dan Portal Login');
+        $response->assertDontSee('Dashboard Monitoring, SKM &amp; Keamanan Siber', false);
         $response->assertSee('Dashboard SKM');
-        $response->assertSee('Akses Portal Operator &amp; Lacak Status Tiket', false);
+        $response->assertDontSee('Akses Portal Operator &amp; Lacak Status Tiket', false);
+        $response->assertDontSee('href="#lacak-tiket"', false);
         $response->assertSee('Portal Login &amp; Admin', false);
         $response->assertSee('Chikiber');
         $response->assertSee('Jalan Tegar Beriman, Cibinong, Kabupaten Bogor');
@@ -238,18 +241,19 @@ class LandingPageTest extends TestCase
         $response->assertSee('B-1384/DJAI/AI.01.04/12/2023');
         $response->assertSee('B-1478/DJAI/AI.01.02/11/2024');
 
-        // Dashboard Layanan, Scoreweb, & riwayat Desa.id (ringkasan basis data & sifat aplikasi sudah dihapus)
+        // Scoreweb, Asesmen Layanan, riwayat Desa.id, & pembersihan matriks ekosistem bawah
         $response->assertSee('Sebaran Server &amp; Layanan', false);
         $response->assertSee('Asesmen Layanan');
-        $response->assertSee('Asesmen 57 Layanan');
         $response->assertSee('xpage=assesment', false);
+        $response->assertDontSee('Asesmen 57 Layanan');
         $response->assertDontSee('Rekapitulasi Basis Data');
         $response->assertDontSee('Rekapitulasi jumlah aplikasi domain bogorkab.go.id');
         $response->assertDontSee('Hosting Lainnya: 37');
         $response->assertDontSee('Colocation Luar: 4');
         $response->assertDontSee('Publikasi/Informasi Digital (47)');
         $response->assertSee('Pemkab, Kel. &amp; Lainnya', false);
-        $response->assertSee('Nilai1 = Jumlah Konten x 60%');
+        $response->assertDontSee('Website resmi instansi Pemerintah Kabupaten Bogor dengan domain bogorkab.go.id');
+        $response->assertDontSee('Nilai1 = Jumlah Konten x 60%');
         $response->assertSee('2018 (120)');
         $response->assertSee('2025 (12)');
 
@@ -260,13 +264,13 @@ class LandingPageTest extends TestCase
             (int) $webKpis['skpd']['nilai'] + (int) $webKpis['kecamatan']['nilai'] + (int) $webKpis['lainnya']['nilai'],
         );
 
-        // Login Admin Diskominfo (?pgtype=admin), SKM breakdown, & Chikiber 12 edisi
+        // Login Admin Diskominfo (?pgtype=admin) & SKM breakdown
         $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=admin', false);
         $response->assertSee('Aplikasi Informatika');
         $response->assertSee('Infrastruktur Teknologi');
         $response->assertSee('Persandian');
         $response->assertSee('Positif 9.318 (63,2%)');
-        $response->assertSee('12 Edisi Bulanan');
+        $response->assertDontSee('12 Edisi Bulanan');
 
         $html = $response->getContent();
         $this->assertIsString($html);

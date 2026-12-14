@@ -39,10 +39,6 @@
             'smartCity' => $smartCity,
             'ekosistem' => $ekosistem,
         ])
-        @include('partials.akses-portal', [
-            'meta' => $meta,
-            'portalRoles' => $portalRoles,
-        ])
     </main>
 
     @include('partials.footer', [

@@ -140,41 +140,30 @@
                                     </a>
                                 </div>
                             </div>
-                        @else
+                        @elseif ($tabKey === 'website' && ! empty($tabData['scoreweb_links']))
+                            <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3 sm:px-5">
+                                <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
+                                    @foreach ($tabData['scoreweb_links'] as $scoreLink)
+                                        @php
+                                            $scoreHref = ! empty($scoreLink['route']) && \Illuminate\Support\Facades\Route::has($scoreLink['route'])
+                                                ? route($scoreLink['route'])
+                                                : $scoreLink['url'];
+                                            $isExternalScore = str_starts_with((string) $scoreHref, 'http://') || str_starts_with((string) $scoreHref, 'https://');
+                                        @endphp
+                                        <a href="{{ $scoreHref }}"
+                                           @if ($isExternalScore) target="_blank" rel="noopener noreferrer" @endif
+                                           class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
+                                            <i data-lucide="bar-chart-3" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                            <span>{{ $scoreLink['label'] }}</span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @elseif ($tabKey === 'desaid')
                             <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3.5 sm:px-5 sm:py-4">
-                                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                                    <div class="min-w-0 space-y-1">
-                                        <p class="text-sm font-bold text-[#10231b]">{{ $tabData['subjudul'] ?? $tabData['judul'] }}</p>
-                                        @if ($tabKey === 'desaid')
-                                            <p class="text-xs leading-relaxed text-[#3f5249]">Sesuai <strong class="font-semibold text-[#10231b]">Permenkominfo Nomor 5 Tahun 2015</strong> &middot; Riwayat registrasi: {{ $tabData['riwayat_tahunan'] ?? '' }}</p>
-                                        @else
-                                            <p class="text-xs leading-relaxed text-[#3f5249]">{{ $tabData['wilayah_ringkas'] ?? '' }}</p>
-                                            @if (! empty($tabData['scoreweb_formula']))
-                                                <p class="text-xs leading-relaxed text-[#3f5249]">
-                                                    <strong class="font-semibold text-[#10231b]">Rumus Scoreweb:</strong> {{ $tabData['scoreweb_formula'] }}
-                                                </p>
-                                            @endif
-                                        @endif
-                                    </div>
-
-                                    @if ($tabKey === 'website' && ! empty($tabData['scoreweb_links']))
-                                        <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                            @foreach ($tabData['scoreweb_links'] as $scoreLink)
-                                                @php
-                                                    $scoreHref = ! empty($scoreLink['route']) && \Illuminate\Support\Facades\Route::has($scoreLink['route'])
-                                                        ? route($scoreLink['route'])
-                                                        : $scoreLink['url'];
-                                                    $isExternalScore = str_starts_with((string) $scoreHref, 'http://') || str_starts_with((string) $scoreHref, 'https://');
-                                                @endphp
-                                                <a href="{{ $scoreHref }}"
-                                                   @if ($isExternalScore) target="_blank" rel="noopener noreferrer" @endif
-                                                   class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
-                                                    <i data-lucide="bar-chart-3" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                                    <span>{{ $scoreLink['label'] }}</span>
-                                                </a>
-                                            @endforeach
-                                        </div>
-                                    @endif
+                                <div class="min-w-0 space-y-1">
+                                    <p class="text-sm font-bold text-[#10231b]">{{ $tabData['subjudul'] ?? $tabData['judul'] }}</p>
+                                    <p class="text-xs leading-relaxed text-[#3f5249]">Sesuai <strong class="font-semibold text-[#10231b]">Permenkominfo Nomor 5 Tahun 2015</strong> &middot; Riwayat registrasi: {{ $tabData['riwayat_tahunan'] ?? '' }}</p>
                                 </div>
                             </div>
                         @endif

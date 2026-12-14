@@ -473,7 +473,7 @@ function initHeaderSurface() {
 }
 
 function initHeaderScrollSpy() {
-    const trackedIds = ['layanan', 'direktori', 'capaian', 'ekosistem', 'lacak-tiket'];
+    const trackedIds = ['layanan', 'direktori', 'capaian', 'ekosistem'];
     const header = document.querySelector('header');
     if (!header || typeof IntersectionObserver === 'undefined') {
         return;
@@ -577,7 +577,7 @@ function initHeaderScrollSpy() {
         }
 
         if (footerVisible && window.scrollY + vh >= document.documentElement.scrollHeight - 48) {
-            setActiveNav('lacak-tiket');
+            setActiveNav('ekosistem');
             return;
         }
 
@@ -2074,21 +2074,6 @@ function initModals(closeMobileNav) {
                 }));
             }
             openModal(portalModal, btn);
-        });
-    });
-
-    document.querySelectorAll('[data-portal-role-card]').forEach((card) => {
-        card.addEventListener('click', (event) => {
-            if (event.target instanceof Element && event.target.closest('button, a')) {
-                return;
-            }
-            if (window.getSelection && window.getSelection().toString().trim().length > 0) {
-                return;
-            }
-            const modalBtn = card.querySelector('[data-open-portal-modal]');
-            if (modalBtn instanceof HTMLElement) {
-                modalBtn.click();
-            }
         });
     });
 

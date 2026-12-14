@@ -440,23 +440,15 @@
             $ekosistemCollection = collect($ekosistem ?? []);
             $loginMod = $ekosistemCollection->firstWhere('kode', 'login');
             $skmMod = $ekosistemCollection->firstWhere('kode', 'skm');
-
-            $priorityOrder = ['dashboard' => 0, 'scoreweb-kec' => 1, 'sop' => 2, 'chikiber' => 3];
-            $matrixMods = $ekosistemCollection
-                ->reject(fn ($item) => in_array($item['kode'] ?? '', ['login', 'skm'], true))
-                ->sortBy(fn ($item, $idx) => $priorityOrder[$item['kode'] ?? ''] ?? (10 + $idx))
-                ->values()
-                ->all();
-            $matrixCount = count($matrixMods);
         @endphp
         <div id="ekosistem" data-scroll-section class="mt-14 border-t border-[#d6ded7] pt-10">
             <div data-scroll-reveal class="border-b border-[#d6ded7] pb-5">
                 <div class="max-w-3xl">
                     <h3 class="font-display text-xl font-bold tracking-[-0.02em] text-[#10231b] sm:text-2xl">
-                        Dashboard Monitoring, SKM &amp; Keamanan Siber
+                        Dashboard SKM dan Portal Login
                     </h3>
                     <p class="mt-1.5 text-sm leading-relaxed text-[#3f5249]">
-                        Kanal sistem resmi terintegrasi Diskominfo Kabupaten Bogor untuk autentikasi operator, survei kepuasan masyarakat, pemantauan aplikasi, standar operasional, dan buletin siber.
+                        Kanal sistem resmi terintegrasi Diskominfo Kabupaten Bogor untuk akses portal login operator maupun admin serta ringkasan survei kepuasan masyarakat.
                     </p>
                 </div>
             </div>
@@ -670,79 +662,6 @@
                             </div>
                         </article>
                     @endif
-                </div>
-            @endif
-
-            {{-- Matriks Kanal Terintegrasi (4 Modul dengan Pembatas Hairline & Ritme Aksi Sejajar) --}}
-            @if ($matrixCount > 0)
-                <div class="mt-5 overflow-hidden rounded-xl border border-[#d6ded7] bg-white">
-                    <div data-scroll-stagger class="grid grid-cols-1 sm:grid-cols-2 {{ $matrixCount === 3 ? 'lg:grid-cols-3' : ($matrixCount >= 4 ? 'lg:grid-cols-4' : '') }}">
-                        @foreach ($matrixMods as $mod)
-                            @php
-                                $kode = $mod['kode'] ?? '';
-                                $modMeta = match ($kode) {
-                                    'dashboard' => ['icon' => 'server', 'kategori' => 'Monitoring Aplikasi', 'cta' => 'Buka Dashboard Layanan', 'sub' => null],
-                                    'scoreweb-kec' => ['icon' => 'check-circle-2', 'kategori' => 'Evaluasi Website', 'cta' => 'Scoreweb Kecamatan (40)', 'sub' => null],
-                                    'sop' => ['icon' => 'file-text', 'kategori' => 'Standar Operasional', 'cta' => 'Buka Arsip SOP (PDF)', 'sub' => 'Kepkadis 000.8/241/KPTS/II/2024'],
-                                    'chikiber' => ['icon' => 'shield-check', 'kategori' => 'Keamanan Siber', 'cta' => 'Baca Buletin Chikiber', 'sub' => 'Edisi Januari s.d. Desember'],
-                                    default => ['icon' => 'globe', 'kategori' => 'Layanan Resmi', 'cta' => 'Akses Modul Resmi', 'sub' => null],
-                                };
-                                $hasBottomOnSm = $matrixCount % 2 === 0 ? $loop->index < $matrixCount - 2 : $loop->index < $matrixCount - 1;
-                            @endphp
-                            <article class="flex flex-col justify-between p-5 transition-colors duration-200 hover:bg-[#fafaf7] lg:p-6 {{ ! $loop->last ? 'border-b border-[#e5ebe6]' : '' }} {{ $loop->index % 2 === 0 && ! $loop->last ? 'sm:border-r sm:border-[#e5ebe6]' : '' }} {{ $hasBottomOnSm ? 'sm:border-b sm:border-[#e5ebe6]' : 'sm:border-b-0' }} {{ ! $loop->last ? 'lg:border-r lg:border-[#e5ebe6]' : '' }} lg:border-b-0">
-                                <div>
-                                    <div class="flex items-center gap-2 text-xs font-medium text-[#3f5249]">
-                                        <i data-lucide="{{ $modMeta['icon'] }}" class="h-4 w-4 shrink-0 text-[#1b4332]" aria-hidden="true"></i>
-                                        <span>{{ $modMeta['kategori'] }}</span>
-                                    </div>
-
-                                    @if (! empty($mod['metrik']))
-                                        <p class="font-display mt-3 text-lg font-bold leading-snug tracking-[-0.015em] tabular-nums text-[#784f14]">
-                                            {{ $mod['metrik'] }}
-                                        </p>
-                                    @endif
-
-                                    <h4 class="font-display mt-1 text-base font-bold text-[#10231b]">
-                                        {{ $mod['label'] }}
-                                    </h4>
-                                    <p class="mt-1.5 text-xs leading-relaxed text-[#3f5249]">
-                                        {{ $mod['keterangan'] }}
-                                    </p>
-                                </div>
-
-                                <div class="mt-5 flex flex-col items-start gap-0.5 border-t border-[#e5ebe6] pt-2.5">
-                                    @php
-                                        $modPrimaryHref = ! empty($mod['route']) && \Illuminate\Support\Facades\Route::has($mod['route'])
-                                            ? route($mod['route'])
-                                            : $mod['url'];
-                                        $isModPrimaryExternal = str_starts_with((string) $modPrimaryHref, 'http://') || str_starts_with((string) $modPrimaryHref, 'https://');
-                                    @endphp
-                                    <a href="{{ $modPrimaryHref }}"
-                                       @if ($isModPrimaryExternal) target="_blank" rel="noopener noreferrer" @endif
-                                       class="-my-0.5 inline-flex min-h-[44px] items-center py-1.5 text-xs font-semibold text-[#1b4332] hover:text-[#0b2017] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                        <span>{{ $modMeta['cta'] }}</span>
-                                        @if ($isModPrimaryExternal)
-                                            <span class="sr-only"> (buka di tab baru)</span>
-                                        @endif
-                                    </a>
-
-                                    @if (! empty($mod['tautan_sekunder']['url']))
-                                        <a href="{{ $mod['tautan_sekunder']['url'] }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer"
-                                           class="-my-0.5 inline-flex min-h-[44px] items-center py-1.5 text-xs font-semibold text-[#784f14] hover:text-[#10231b] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                            <span>{{ $mod['tautan_sekunder']['label'] }}</span>
-                                            <span class="sr-only"> (buka di tab baru)</span>
-                                        </a>
-                                    @elseif (! empty($modMeta['sub']))
-                                        <p class="-my-0.5 flex min-h-[44px] items-center py-1.5 text-xs font-medium text-[#3f5249]">
-                                            {{ $modMeta['sub'] }}
-                                        </p>
-                                    @endif
-                                </div>
-                            </article>
-                        @endforeach
-                    </div>
                 </div>
             @endif
         </div>

@@ -37,10 +37,6 @@
                class="talas-transition relative z-10 inline-flex min-h-[44px] items-center rounded-lg px-3.5 text-sm font-medium text-[#3f5249] hover:bg-[#edf2ed]/60 hover:text-[#10231b]">
                 Ekosistem
             </a>
-            <a href="#lacak-tiket"
-               class="talas-transition relative z-10 inline-flex min-h-[44px] items-center rounded-lg px-3.5 text-sm font-medium text-[#3f5249] hover:bg-[#edf2ed]/60 hover:text-[#10231b]">
-                Akses Tiket
-            </a>
         </nav>
 
         <div class="flex shrink-0 items-center gap-2">
@@ -86,9 +82,6 @@
             </a>
             <a href="#ekosistem" class="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#10231b] hover:bg-[#edf2ed]">
                 Ekosistem &amp; SKM Diskominfo
-            </a>
-            <a href="#lacak-tiket" class="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#10231b] hover:bg-[#edf2ed]">
-                Akses Tiket Operator
             </a>
             <button type="button"
                     data-open-portal-modal
