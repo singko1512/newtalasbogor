@@ -62,6 +62,8 @@ class LandingPageTest extends TestCase
         $response->assertSee('(021) 8758605');
         $response->assertSee('diskominfo@bogorkab.go.id');
         $response->assertSee('id="modal-detail-layanan"', false);
+        $response->assertDontSee('Unduh PDF SOP');
+        $response->assertDontSee('data-modal-service-pdf', false);
         $response->assertSee('id="modal-akses-portal"', false);
         $response->assertSee('id="talas-directory-data"', false);
         $response->assertDontSee('[DATA BELUM TERVERIFIKASI]');

@@ -107,40 +107,26 @@
             </div>
         </div>
 
-        {{-- Kaki Aksi: Unduh PDF SOP Spesifik & Portal Pengajuan --}}
+        {{-- Kaki Aksi: Arsip Fallback & Portal Pengajuan --}}
         <div class="flex shrink-0 flex-col gap-2 border-t border-[#d6ded7] bg-[#f8faf8] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-4">
-            <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                <a data-modal-service-pdf
-                   href="{{ $sopArchiveUrl ?? 'https://talas.bogorkab.go.id/index.php?pgtype=soplayanan' }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="talas-transition inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg border border-[#d6ded7] bg-white px-3 text-xs font-semibold text-[#1b4332] hover:border-[#1b4332] sm:px-4">
-                    Unduh PDF SOP
-                </a>
-                <a data-modal-service-archive-fallback
-                   href="{{ $sopArchiveUrl ?? 'https://talas.bogorkab.go.id/index.php?pgtype=soplayanan' }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="talas-transition hidden min-h-[44px] items-center justify-center rounded-lg border border-[#d6ded7] bg-white px-3 text-xs font-semibold text-[#1b4332] hover:border-[#1b4332] sm:px-4">
-                    Arsip {{ $sopCount ?? 10 }} SOP
-                </a>
-                <button type="button"
-                        data-close-modal
-                        class="talas-transition inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border border-[#d6ded7] bg-white px-3 text-xs font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b] sm:hidden">
-                    Tutup
-                </button>
-            </div>
+            <a data-modal-service-archive-fallback
+               href="{{ $sopArchiveUrl ?? 'https://talas.bogorkab.go.id/index.php?pgtype=soplayanan' }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="talas-transition hidden min-h-[44px] items-center justify-center rounded-lg border border-[#d6ded7] bg-white px-3 text-xs font-semibold text-[#1b4332] hover:border-[#1b4332] sm:px-4">
+                Arsip {{ $sopCount ?? 10 }} SOP
+            </a>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 sm:ml-auto">
                 <button type="button"
                         data-close-modal
-                        class="talas-transition hidden min-h-[44px] cursor-pointer items-center justify-center rounded-lg border border-[#d6ded7] bg-white px-4 text-xs font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b] sm:inline-flex">
+                        class="talas-transition inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#d6ded7] bg-white px-4 text-xs font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b]">
                     Tutup
                 </button>
                 <a href="{{ $meta['login_url'] }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="talas-transition inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#1b4332] px-4 text-xs font-semibold text-white hover:bg-[#143325] sm:w-auto">
+                   class="talas-transition inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-[#1b4332] px-4 text-xs font-semibold text-white hover:bg-[#143325] sm:flex-none sm:w-auto">
                     Ajukan via Login Portal
                 </a>
             </div>

@@ -1865,7 +1865,6 @@ function initModals(closeMobileNav) {
         const kelengkapanEl = serviceModal.querySelector('[data-modal-service-kelengkapan]');
         const alurEl = serviceModal.querySelector('[data-modal-service-alur]');
         const alurEmptyEl = serviceModal.querySelector('[data-modal-service-alur-empty]');
-        const pdfLink = serviceModal.querySelector('[data-modal-service-pdf]');
         const archiveFallback = serviceModal.querySelector('[data-modal-service-archive-fallback]');
 
         if (servicesParseFailed || !item) {
@@ -1889,10 +1888,6 @@ function initModals(closeMobileNav) {
             kelengkapanEl?.replaceChildren();
             alurEl?.replaceChildren();
             alurEmptyEl?.classList.remove('hidden');
-            if (pdfLink instanceof HTMLAnchorElement) {
-                pdfLink.classList.add('hidden');
-                pdfLink.classList.remove('inline-flex');
-            }
             if (archiveFallback) {
                 archiveFallback.classList.remove('hidden');
                 archiveFallback.classList.add('inline-flex');
@@ -1970,22 +1965,11 @@ function initModals(closeMobileNav) {
 
         const docs = Array.isArray(item.dokumen_sop) ? item.dokumen_sop : [];
         const singleDedicatedPdf = item.has_dedicated_sop !== false && docs.length === 1 && Boolean(docs[0]?.url);
-        if (pdfLink instanceof HTMLAnchorElement) {
-            pdfLink.classList.toggle('hidden', !singleDedicatedPdf);
-            pdfLink.classList.toggle('inline-flex', singleDedicatedPdf);
-            if (singleDedicatedPdf) {
-                pdfLink.href = docs[0].url;
-                const labelSpan = pdfLink.querySelector('span');
-                if (labelSpan) {
-                    labelSpan.textContent = docs[0].kode ? `PDF ${docs[0].kode}` : 'Unduh PDF SOP';
-                }
-            }
-            if (archiveFallback) {
-                archiveFallback.classList.toggle('hidden', singleDedicatedPdf);
-                archiveFallback.classList.toggle('inline-flex', !singleDedicatedPdf);
-                if (archiveFallback instanceof HTMLAnchorElement && item.sop_archive_url) {
-                    archiveFallback.href = item.sop_archive_url;
-                }
+        if (archiveFallback) {
+            archiveFallback.classList.toggle('hidden', singleDedicatedPdf);
+            archiveFallback.classList.toggle('inline-flex', !singleDedicatedPdf);
+            if (archiveFallback instanceof HTMLAnchorElement && item.sop_archive_url) {
+                archiveFallback.href = item.sop_archive_url;
             }
         }
     };
