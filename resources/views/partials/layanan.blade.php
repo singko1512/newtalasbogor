@@ -84,6 +84,7 @@
                                 $hasHighlights = (bool) ($item['is_spotlight'] ?? false) && ! empty($item['sorotan_alur']);
                                 $spansTwoCols = ! empty($item['spans_two_cols']);
                                 $itemNumber = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+                                $sopPdfUrl = (string) ($item['dokumen_sop'][0]['url'] ?? '');
                             @endphp
 
                             @if ($hasHighlights)
@@ -119,20 +120,32 @@
                                             </p>
                                         </div>
 
-                                        <div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                                            <button type="button"
-                                                    data-open-service-modal
-                                                    data-service-slug="{{ $item['slug'] }}"
-                                                    class="talas-transition inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-[#1b4332] px-4 py-2 text-xs font-bold whitespace-nowrap text-white hover:bg-[#143325] active:scale-[0.98] sm:w-auto">
-                                                Syarat &amp; Alur
-                                            </button>
-                                            <a href="{{ $portalLoginUrl }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
-                                               class="talas-transition inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-bold whitespace-nowrap text-[#1b4332] hover:border-[#1b4332] active:scale-[0.98] sm:w-auto">
-                                                Portal Tiket
-                                                <span class="sr-only"> (buka di tab baru)</span>
-                                            </a>
+                                        <div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
+                                            <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                                                <button type="button"
+                                                        data-open-service-modal
+                                                        data-service-slug="{{ $item['slug'] }}"
+                                                        class="talas-transition inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg bg-[#1b4332] px-4 py-2 text-xs font-bold whitespace-nowrap text-white hover:bg-[#143325] active:scale-[0.98] sm:w-auto">
+                                                    Syarat &amp; Alur
+                                                </button>
+                                                <a href="{{ $portalLoginUrl }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   class="talas-transition inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-bold whitespace-nowrap text-[#1b4332] hover:border-[#1b4332] active:scale-[0.98] sm:w-auto">
+                                                    Portal Tiket
+                                                    <span class="sr-only"> (buka di tab baru)</span>
+                                                </a>
+                                            </div>
+                                            @if ($sopPdfUrl !== '')
+                                                <a href="{{ $sopPdfUrl }}"
+                                                   download
+                                                   data-service-pdf-download
+                                                   class="talas-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-bold whitespace-nowrap text-[#784f14] hover:border-[#784f14] active:scale-[0.98]">
+                                                    <i data-lucide="download" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                                    <span>Download PDF</span>
+                                                    <span class="sr-only"> {{ $item['kode_sop'] }}</span>
+                                                </a>
+                                            @endif
                                         </div>
                                     </div>
 
@@ -206,12 +219,24 @@
                                             </p>
                                         </div>
 
-                                        <button type="button"
-                                                data-open-service-modal
-                                                data-service-slug="{{ $item['slug'] }}"
-                                                class="talas-transition -my-2 -mr-1 inline-flex min-h-[44px] shrink-0 cursor-pointer items-center px-1.5 text-xs font-bold whitespace-nowrap text-[#1b4332] underline decoration-[#1b4332]/30 underline-offset-4 group-hover:decoration-[#1b4332] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                            Syarat &amp; alur
-                                        </button>
+                                        <div class="-my-2 -mr-1 flex shrink-0 flex-col items-end">
+                                            <button type="button"
+                                                    data-open-service-modal
+                                                    data-service-slug="{{ $item['slug'] }}"
+                                                    class="talas-transition inline-flex min-h-[44px] cursor-pointer items-center px-1.5 text-xs font-bold whitespace-nowrap text-[#1b4332] underline decoration-[#1b4332]/30 underline-offset-4 group-hover:decoration-[#1b4332] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
+                                                Syarat &amp; alur
+                                            </button>
+                                            @if ($sopPdfUrl !== '')
+                                                <a href="{{ $sopPdfUrl }}"
+                                                   download
+                                                   data-service-pdf-download
+                                                   class="talas-transition -mt-2 inline-flex min-h-[44px] items-center gap-1.5 px-1.5 text-xs font-bold whitespace-nowrap text-[#784f14] hover:text-[#10231b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
+                                                    <i data-lucide="download" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                                    <span>Download PDF</span>
+                                                    <span class="sr-only"> {{ $item['kode_sop'] }}</span>
+                                                </a>
+                                            @endif
+                                        </div>
                                     </div>
                                 </article>
                             @endif

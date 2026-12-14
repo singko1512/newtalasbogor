@@ -176,6 +176,38 @@ class LandingPageTest extends TestCase
         $this->assertNotEmpty($servicesPayload['pemulihan-website']['alur']);
     }
 
+    public function test_ecosystem_places_skm_dashboard_card_before_portal_login_card(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertStatus(200);
+        $response->assertSeeInOrder([
+            'Survei Kepuasan Masyarakat',
+            'Buka Dashboard SKM',
+            'Akses &amp; Otorisasi Peran',
+            'Masuk Portal Operator',
+        ], false);
+    }
+
+    public function test_every_service_card_has_download_pdf_button_pointing_to_local_sop_file(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertStatus(200);
+
+        $html = $response->getContent();
+        $this->assertIsString($html);
+
+        $this->assertSame(10, substr_count($html, 'data-service-pdf-download'));
+        $this->assertSame(10, substr_count($html, 'Download PDF'));
+
+        for ($sopNum = 1; $sopNum <= 10; $sopNum++) {
+            $pdfPath = sprintf('/upl/soplayanan/SOP_PA_%02d.pdf', $sopNum);
+            $this->assertStringContainsString('href="'.$pdfPath.'"', $html);
+            $this->assertFileExists(public_path(ltrim($pdfPath, '/')));
+        }
+    }
+
     public function test_service_catalog_fails_fast_when_referencing_unknown_sop_code(): void
     {
         $services = config('talas.layanan_utama');

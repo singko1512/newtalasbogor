@@ -15,13 +15,16 @@ class ScorewebKecamatanTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_landing_page_connects_scoreweb_kecamatan_buttons_to_internal_route(): void
+    public function test_landing_page_connects_scoreweb_buttons_to_official_dashboard_links(): void
     {
         $response = $this->get('/');
 
         $response->assertStatus(200);
         $response->assertSee('Scoreweb Kecamatan (40)');
-        $response->assertSee(route('scoreweb.kecamatan'), false);
+        $response->assertSee('Scoreweb Kelurahan (19)');
+        $response->assertSee('https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kec&amp;cdx=fafaa4fef83c98a87caac05610503698', false);
+        $response->assertSee('https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kel&amp;cdx=ce45724ccb893d1c73a8ae197d1bce8b', false);
+        $response->assertDontSee(route('scoreweb.kecamatan'), false);
     }
 
     public function test_scoreweb_kecamatan_page_renders_all_40_districts_with_verified_formula(): void

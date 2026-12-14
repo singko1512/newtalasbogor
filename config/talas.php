@@ -28,8 +28,8 @@ return [
         'spbe_url' => 'https://talas.bogorkab.go.id/index.php?pgtype=spbe',
         'smartcity_url' => 'https://talas.bogorkab.go.id/index.php?pgtype=smartcity',
         'chikiber_url' => 'https://talas.bogorkab.go.id/chikiber/',
-        'scoreweb_kec_url' => '/scoreweb/kecamatan',
-        'scoreweb_kel_url' => 'https://talas.bogorkab.go.id/?pgtype=scoreweb&webtype=KELURAHAN',
+        'scoreweb_kec_url' => 'https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kec&cdx=fafaa4fef83c98a87caac05610503698',
+        'scoreweb_kel_url' => 'https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kel&cdx=ce45724ccb893d1c73a8ae197d1bce8b',
         'tanggal_observasi' => '13 November 2026',
         'hak_cipta' => '2022 - 2026',
         'kontak' => [
@@ -510,12 +510,11 @@ return [
             'kode' => 'scoreweb-kec',
             'label' => 'Scoreweb Wilayah',
             'metrik' => '40 Kec & 19 Kel',
-            'url' => '/scoreweb/kecamatan',
-            'route' => 'scoreweb.kecamatan',
+            'url' => 'https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kec&cdx=fafaa4fef83c98a87caac05610503698',
             'keterangan' => 'Pemeringkatan kualitas pengelolaan website resmi 40 Kecamatan dan 19 Kelurahan',
             'tautan_sekunder' => [
                 'label' => 'Scoreweb Kelurahan (19)',
-                'url' => 'https://talas.bogorkab.go.id/?pgtype=scoreweb&webtype=KELURAHAN',
+                'url' => 'https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kel&cdx=ce45724ccb893d1c73a8ae197d1bce8b',
             ],
         ],
         [
@@ -637,8 +636,8 @@ return [
                 ['kode' => 'lainnya', 'label' => 'Pemkab, Kel. & Lainnya', 'nilai' => '22', 'nada' => 'neutral'],
             ],
             'scoreweb_links' => [
-                ['label' => 'Scoreweb Kecamatan (40)', 'url' => '/scoreweb/kecamatan', 'route' => 'scoreweb.kecamatan'],
-                ['label' => 'Scoreweb Kelurahan (19)', 'url' => 'https://talas.bogorkab.go.id/?pgtype=scoreweb&webtype=KELURAHAN'],
+                ['label' => 'Scoreweb Kecamatan (40)', 'url' => 'https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kec&cdx=fafaa4fef83c98a87caac05610503698'],
+                ['label' => 'Scoreweb Kelurahan (19)', 'url' => 'https://talas.bogorkab.go.id/dashboardlayanan/index.php?xpage=website_kel&cdx=ce45724ccb893d1c73a8ae197d1bce8b'],
             ],
         ],
         'desaid' => [
