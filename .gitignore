@@ -19,3 +19,8 @@ auth.json
 boost.json
 
 /database/import/
+/public/error_log
+
+talasbogor-*-cpanel.zip
+talasbogor-cpanel-*.zip
+talasbogor-skm-link-fix.zip

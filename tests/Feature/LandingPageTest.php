@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class LandingPageTest extends TestCase
@@ -54,7 +57,7 @@ class LandingPageTest extends TestCase
         $response->assertSee('Dashboard SKM dan Portal Login');
         $response->assertDontSee('Dashboard Monitoring, SKM &amp; Keamanan Siber', false);
         $response->assertSee('Dashboard SKM');
-        $response->assertSee('href="/skm"', false);
+        $response->assertSee('href="'.route('skm.index').'"', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/?pgtype=dashboardskp', false);
         $response->assertDontSee('Akses Portal Operator &amp; Lacak Status Tiket', false);
         $response->assertDontSee('href="#lacak-tiket"', false);
@@ -218,6 +221,35 @@ class LandingPageTest extends TestCase
             $this->assertStringContainsString('href="'.$pdfPath.'"', $html);
             $this->assertFileExists(public_path(ltrim($pdfPath, '/')));
         }
+    }
+
+    public function test_document_links_include_the_application_base_path_when_mounted_in_a_subdirectory(): void
+    {
+        $request = Request::create('https://devlop.bogorkab.go.id/talasbogor/public/', 'GET', [], [], [], [
+            'SCRIPT_FILENAME' => base_path('public/index.php'),
+            'SCRIPT_NAME' => '/talasbogor/public/index.php',
+        ]);
+        URL::setRequest($request);
+        $response = app(Kernel::class)->handle($request);
+        $html = $response->getContent();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/upl/soplayanan/SOP_PA_01.pdf"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'data-open-pdf-modal="/talasbogor/public/upl/tauval_2022.pdf"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'data-open-pdf-modal="/talasbogor/public/upl/perbup63/perbup_63_2020.pdf"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'href="https://devlop.bogorkab.go.id/talasbogor/public/skm"',
+            $html,
+        );
     }
 
     public function test_service_catalog_fails_fast_when_referencing_unknown_sop_code(): void

@@ -225,13 +225,17 @@
                                     @foreach ($docGroup['links'] as $docLink)
                                         @php
                                             $linkUrl = (string) ($docLink['url'] ?? '');
+                                            $isLocalPath = str_starts_with($linkUrl, '/') && ! str_starts_with($linkUrl, '//');
+                                            $resolvedLinkUrl = $isLocalPath
+                                                ? rtrim(request()->getBaseUrl(), '/').'/'.ltrim($linkUrl, '/')
+                                                : $linkUrl;
                                             $isPdfDoc = str_ends_with(strtolower($linkUrl), '.pdf');
                                             $isInlinePdf = $isPdfDoc && str_starts_with($linkUrl, '/');
                                         @endphp
                                         <li class="{{ $loop->first && $groupOddTotal ? 'sm:col-span-2' : '' }}">
-                                            <a href="{{ $linkUrl }}"
+                                            <a href="{{ $resolvedLinkUrl }}"
                                                @if ($isInlinePdf)
-                                                   data-open-pdf-modal="{{ $linkUrl }}"
+                                                   data-open-pdf-modal="{{ $resolvedLinkUrl }}"
                                                    data-pdf-title="{{ $docLink['label'] }}"
                                                    aria-haspopup="dialog"
                                                @else
@@ -565,6 +569,9 @@
                                 @php
                                     $skmHref = (string) ($skmMod['url'] ?? '/skm');
                                     $isExternalSkm = str_starts_with($skmHref, 'http://') || str_starts_with($skmHref, 'https://');
+                                    if (! $isExternalSkm) {
+                                        $skmHref = route('skm.index');
+                                    }
                                 @endphp
                                 <a href="{{ $skmHref }}"
                                    @if ($isExternalSkm) target="_blank" rel="noopener noreferrer" @endif

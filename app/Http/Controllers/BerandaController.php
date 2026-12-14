@@ -83,7 +83,8 @@ class BerandaController extends Controller
         );
 
         $sopArchiveUrl = (string) ($talas['meta']['sop_archive_url'] ?? 'https://talas.bogorkab.go.id/index.php?pgtype=soplayanan');
-        $sopBaseUrl = (string) ($talas['meta']['sop_base_url'] ?? '/upl/soplayanan/');
+        $sopBasePath = (string) ($talas['meta']['sop_base_url'] ?? '/upl/soplayanan/');
+        $sopBaseUrl = rtrim($request->getBaseUrl(), '/').'/'.ltrim($sopBasePath, '/');
         $sopList = $this->buildSopCatalog($talas['sop'] ?? [], $sopBaseUrl);
         $layananUtama = $this->buildServicesCatalog($talas['layanan_utama'] ?? [], $sopList);
         $serviceFilters = $this->buildServiceFilters($layananUtama);
