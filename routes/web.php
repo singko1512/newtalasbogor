@@ -15,6 +15,7 @@ use App\Http\Controllers\ScorewebController;
 use App\Http\Controllers\Shared\AttachmentController;
 use App\Http\Controllers\Shared\LookupController;
 use App\Http\Controllers\Shared\TicketReplyController;
+use App\Http\Controllers\SkmController;
 use App\Http\Controllers\Staff\AssignmentController;
 use App\Http\Controllers\Staff\CategoryController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
@@ -32,6 +33,7 @@ Route::get('/chikiber', [ChikiberController::class, 'index'])->name('chikiber.in
 Route::get('/chikiber/index.php', [ChikiberController::class, 'index'])->name('chikiber.legacy');
 Route::get('/dashboardlayanan', [DashboardLayananController::class, 'index'])->name('dashboardlayanan.index');
 Route::get('/dashboardlayanan/index.php', [DashboardLayananController::class, 'index'])->name('dashboardlayanan.legacy');
+Route::get('/skm', [SkmController::class, 'index'])->name('skm.index');
 Route::get('/scoreweb/kecamatan', [ScorewebController::class, 'kecamatan'])->name('scoreweb.kecamatan');
 Route::get('/login', [PortalAuthController::class, 'showLogin'])->name('login');
 Route::get('/portal/captcha', [PortalAuthController::class, 'captcha'])->name('portal.captcha');

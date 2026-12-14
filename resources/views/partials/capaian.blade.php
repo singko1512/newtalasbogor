@@ -565,12 +565,17 @@
                                 <span class="text-xs font-medium text-[#3f5249]">
                                     Evaluasi kepuasan layanan perangkat daerah terintegrasi
                                 </span>
-                                <a href="{{ $skmMod['url'] }}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
+                                @php
+                                    $skmHref = (string) ($skmMod['url'] ?? '/skm');
+                                    $isExternalSkm = str_starts_with($skmHref, 'http://') || str_starts_with($skmHref, 'https://');
+                                @endphp
+                                <a href="{{ $skmHref }}"
+                                   @if ($isExternalSkm) target="_blank" rel="noopener noreferrer" @endif
                                    class="talas-transition inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#1b4332] bg-white px-4 py-2 text-xs font-semibold text-[#1b4332] hover:bg-[#1b4332] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
                                     <span>Buka Dashboard SKM</span>
-                                    <span class="sr-only"> (buka di tab baru)</span>
+                                    @if ($isExternalSkm)
+                                        <span class="sr-only"> (buka di tab baru)</span>
+                                    @endif
                                 </a>
                             </div>
                         </article>

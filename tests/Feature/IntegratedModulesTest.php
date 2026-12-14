@@ -90,6 +90,16 @@ class IntegratedModulesTest extends TestCase
         $response->assertSee('WEBSITE RESMI PEMERINTAH');
     }
 
+    public function test_skm_page_renders_iframe_embedding_official_dashboard(): void
+    {
+        $response = $this->get(route('skm.index'));
+
+        $response->assertStatus(200);
+        $response->assertSee('<iframe', false);
+        $response->assertSee('https://devlop.bogorkab.go.id/index-skp/dashboard.php?page_code=D13k0m1nf0', false);
+        $response->assertSee('Kembali ke Beranda');
+    }
+
     private function seedMinimalLegacyTables(): void
     {
         Schema::create('app_md_instansi', function (Blueprint $table): void {

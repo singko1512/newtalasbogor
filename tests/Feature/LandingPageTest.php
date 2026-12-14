@@ -54,6 +54,8 @@ class LandingPageTest extends TestCase
         $response->assertSee('Dashboard SKM dan Portal Login');
         $response->assertDontSee('Dashboard Monitoring, SKM &amp; Keamanan Siber', false);
         $response->assertSee('Dashboard SKM');
+        $response->assertSee('href="/skm"', false);
+        $response->assertDontSee('https://talas.bogorkab.go.id/?pgtype=dashboardskp', false);
         $response->assertDontSee('Akses Portal Operator &amp; Lacak Status Tiket', false);
         $response->assertDontSee('href="#lacak-tiket"', false);
         $response->assertSee('Portal Login &amp; Admin', false);

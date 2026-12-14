@@ -24,7 +24,8 @@ return [
         'sop_base_url' => '/upl/soplayanan/',
         'dashboard_layanan_url' => '/dashboardlayanan',
         'assesment_url' => '/dashboardlayanan?xpage=assesment&cdx=3cc5f84b04af9e19e8eeaeb6b1b8321a',
-        'skm_url' => 'https://talas.bogorkab.go.id/?pgtype=dashboardskp',
+        'skm_url' => '/skm',
+        'skm_embed_url' => 'https://devlop.bogorkab.go.id/index-skp/dashboard.php?page_code=D13k0m1nf0',
         'spbe_url' => 'https://talas.bogorkab.go.id/index.php?pgtype=spbe',
         'smartcity_url' => 'https://talas.bogorkab.go.id/index.php?pgtype=smartcity',
         'chikiber_url' => '/chikiber',
@@ -499,7 +500,7 @@ return [
             'label' => 'Dashboard SKM',
             'metrik' => '14.737 Responden',
             'positif_persen' => '63,2%',
-            'url' => 'https://talas.bogorkab.go.id/?pgtype=dashboardskp',
+            'url' => '/skm',
             'keterangan' => 'Survei 78 PD: Positif 9.318 (63,2%), Netral 3.164 (21,5%), Negatif 2.255 (15,3%)',
         ],
         [
