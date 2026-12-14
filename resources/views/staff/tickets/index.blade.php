@@ -5,6 +5,8 @@
 @section('subheader', 'Kelola, verifikasi, tetapkan prioritas, tugaskan petugas bidang, dan perbarui status seluruh laporan OPD')
 
 @section('content')
+    @include('staff.tickets.partials.nav-tabs')
+
     <!-- Multi-Filter Form -->
     <div class="mb-5 rounded-xl border border-[#d6ded7] bg-white shadow-[0_1px_2px_rgba(16,35,27,0.04)] p-4 sm:p-5">
         <form method="GET" action="{{ route('staff.tickets.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">

@@ -16,15 +16,18 @@ use App\Http\Controllers\Shared\AttachmentController;
 use App\Http\Controllers\Shared\LookupController;
 use App\Http\Controllers\Shared\TicketReplyController;
 use App\Http\Controllers\SkmController;
+use App\Http\Controllers\Staff\AplikasiController;
 use App\Http\Controllers\Staff\AssignmentController;
 use App\Http\Controllers\Staff\CategoryController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
+use App\Http\Controllers\Staff\EmailController;
 use App\Http\Controllers\Staff\EmployeeController;
 use App\Http\Controllers\Staff\NotificationController as StaffNotificationController;
 use App\Http\Controllers\Staff\ProfileController as StaffProfileController;
 use App\Http\Controllers\Staff\ReportController;
 use App\Http\Controllers\Staff\SettingController;
 use App\Http\Controllers\Staff\TicketManagementController;
+use App\Http\Controllers\Staff\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
 // Halaman Beranda Publik TALAS BOGOR (beserta modal login & captcha bawaan)
@@ -86,8 +89,18 @@ Route::prefix('staff')
 
         Route::get('/tickets/incoming', [TicketManagementController::class, 'incoming'])->name('tickets.incoming');
         Route::get('/tickets/my', [TicketManagementController::class, 'myTickets'])->name('tickets.my');
+        Route::get('/tickets/offtask', [TicketManagementController::class, 'offtask'])->name('tickets.offtask');
         Route::get('/tickets', [TicketManagementController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/{ticket}', [TicketManagementController::class, 'show'])->name('tickets.show');
+
+        Route::get('/aplikasi', [AplikasiController::class, 'index'])->name('aplikasi.index');
+
+        Route::get('/websites', [WebsiteController::class, 'index'])->name('websites.index');
+        Route::get('/websites/{kategori}', [WebsiteController::class, 'category'])
+            ->where('kategori', 'kabupaten|dinas|kecamatan|kelurahan|desa|lainnya')
+            ->name('websites.category');
+
+        Route::get('/emails', [EmailController::class, 'index'])->name('emails.index');
         Route::post('/tickets/{ticket}/verify', [TicketManagementController::class, 'verify'])->name('tickets.verify');
         Route::patch('/tickets/{ticket}/priority', [TicketManagementController::class, 'updatePriority'])->name('tickets.priority');
         Route::patch('/tickets/{ticket}/status', [TicketManagementController::class, 'updateStatus'])->name('tickets.status');

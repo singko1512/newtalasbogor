@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Ticket;
 use App\Models\TicketHistory;
+use App\Services\AdminDatabaseService;
 use App\Services\NotificationService;
 use App\Services\SlaCalculatorService;
 use Illuminate\Http\Request;
@@ -14,8 +15,12 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, SlaCalculatorService $sla, NotificationService $notifications): View
-    {
+    public function index(
+        Request $request,
+        SlaCalculatorService $sla,
+        NotificationService $notifications,
+        AdminDatabaseService $adminDb
+    ): View {
         // Periodically trigger SLA approaching/breach notifications automatically without external cron.
         Cache::remember('etiket_sla_alert_check', 300, function () use ($sla, $notifications): int {
             return $sla->checkAndDispatchSlaAlerts($notifications);
@@ -90,6 +95,8 @@ class DashboardController extends Controller
             ->limit(8)
             ->get();
 
+        $adminSummary = $adminDb->getDashboardOverviewSummary();
+
         return view('staff.dashboard', compact(
             'stats',
             'warningThreshold',
@@ -98,7 +105,8 @@ class DashboardController extends Controller
             'latestTickets',
             'highPriorityTickets',
             'slaWarningTickets',
-            'recentActivities'
+            'recentActivities',
+            'adminSummary'
         ));
     }
 }

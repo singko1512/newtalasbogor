@@ -194,67 +194,64 @@
                     </div>
 
                     <div>
-                        {{-- Rujukan & Dokumen Tambahan (Atas) --}}
-                        @if (! empty($spbe['rujukan_atas']['tautan']))
-                            @php
-                                $spbeUpperDocs = $spbe['rujukan_atas']['tautan'];
-                                $upperOddTotal = count($spbeUpperDocs) % 2 === 1;
-                            @endphp
-                            <div class="border-t border-[#e5ebe6] bg-[#fafaf7] px-5 py-4 sm:px-6">
-                                <h4 class="text-xs font-bold text-[#10231b]">{{ $spbe['rujukan_atas']['judul'] ?? 'Rujukan & Dokumen Resmi SPBE' }}</h4>
-                                <ul class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    @foreach ($spbeUpperDocs as $upperLink)
-                                        @php
-                                            $isUpperPdfDoc = str_ends_with(strtolower($upperLink['url']), '.pdf');
-                                        @endphp
-                                        <li class="{{ $loop->first && $upperOddTotal ? 'sm:col-span-2' : '' }}">
-                                            <a href="{{ $upperLink['url'] }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
-                                               class="talas-transition flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#dce4de] bg-white px-3.5 py-2 text-xs font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                                <i data-lucide="{{ $isUpperPdfDoc ? 'file-text' : 'globe' }}"
-                                                   class="h-4 w-4 shrink-0 {{ $isUpperPdfDoc ? 'text-[#784f14]' : 'text-[#1b4332]' }}"
-                                                   aria-hidden="true"></i>
-                                                <span class="min-w-0 leading-snug">{{ $upperLink['label'] }}</span>
-                                                <span class="sr-only"> (buka di tab baru)</span>
-                                            </a>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
-
-                        {{-- Rujukan & Dokumen Resmi SPBE --}}
-                        @if (! empty($spbe['regulasi_tautan']))
-                            @php
-                                $spbeDocs = ! empty($spbe['url'])
+                        @php
+                            $spbeDocGroups = [];
+                            if (! empty($spbe['rujukan_atas']['tautan'])) {
+                                $spbeDocGroups[] = [
+                                    'judul' => $spbe['rujukan_atas']['judul'] ?? 'Rujukan & Dokumen Resmi SPBE',
+                                    'links' => $spbe['rujukan_atas']['tautan'],
+                                ];
+                            }
+                            if (! empty($spbe['regulasi_tautan'])) {
+                                $regLinks = ! empty($spbe['url'])
                                     ? collect($spbe['regulasi_tautan'])->reject(fn ($item) => ($item['url'] ?? '') === $spbe['url'])->values()->all()
                                     : $spbe['regulasi_tautan'];
-                                $regulasiOddTotal = count($spbeDocs) % 2 === 1;
+                                if (! empty($regLinks)) {
+                                    $spbeDocGroups[] = [
+                                        'judul' => 'Rujukan & Dokumen Resmi SPBE',
+                                        'links' => $regLinks,
+                                    ];
+                                }
+                            }
+                        @endphp
+
+                        @foreach ($spbeDocGroups as $docGroup)
+                            @php
+                                $groupOddTotal = count($docGroup['links']) % 2 === 1;
                             @endphp
                             <div class="border-t border-[#e5ebe6] bg-[#fafaf7] px-5 py-4 sm:px-6">
-                                <h4 class="text-xs font-bold text-[#10231b]">Rujukan &amp; Dokumen Resmi SPBE</h4>
+                                <h4 class="text-xs font-bold text-[#10231b]">{{ $docGroup['judul'] }}</h4>
                                 <ul class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    @foreach ($spbeDocs as $regLink)
+                                    @foreach ($docGroup['links'] as $docLink)
                                         @php
-                                            $isPdfDoc = str_ends_with(strtolower($regLink['url']), '.pdf');
+                                            $linkUrl = (string) ($docLink['url'] ?? '');
+                                            $isPdfDoc = str_ends_with(strtolower($linkUrl), '.pdf');
+                                            $isInlinePdf = $isPdfDoc && str_starts_with($linkUrl, '/');
                                         @endphp
-                                        <li class="{{ $loop->first && $regulasiOddTotal ? 'sm:col-span-2' : '' }}">
-                                            <a href="{{ $regLink['url'] }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
+                                        <li class="{{ $loop->first && $groupOddTotal ? 'sm:col-span-2' : '' }}">
+                                            <a href="{{ $linkUrl }}"
+                                               @if ($isInlinePdf)
+                                                   data-open-pdf-modal="{{ $linkUrl }}"
+                                                   data-pdf-title="{{ $docLink['label'] }}"
+                                                   aria-haspopup="dialog"
+                                               @else
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                               @endif
                                                class="talas-transition flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#dce4de] bg-white px-3.5 py-2 text-xs font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
                                                 <i data-lucide="{{ $isPdfDoc ? 'file-text' : 'globe' }}"
                                                    class="h-4 w-4 shrink-0 {{ $isPdfDoc ? 'text-[#784f14]' : 'text-[#1b4332]' }}"
                                                    aria-hidden="true"></i>
-                                                <span class="min-w-0 leading-snug">{{ $regLink['label'] }}</span>
-                                                <span class="sr-only"> (buka di tab baru)</span>
+                                                <span class="min-w-0 leading-snug">{{ $docLink['label'] }}</span>
+                                                @if (! $isInlinePdf)
+                                                    <span class="sr-only"> (buka di tab baru)</span>
+                                                @endif
                                             </a>
                                         </li>
                                     @endforeach
                                 </ul>
                             </div>
-                        @endif
+                        @endforeach
                     </div>
                 </article>
 

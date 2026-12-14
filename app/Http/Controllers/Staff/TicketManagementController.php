@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Department;
 use App\Models\Technician;
 use App\Models\Ticket;
+use App\Services\AdminDatabaseService;
 use App\Services\SlaCalculatorService;
 use App\Services\TicketWorkflowService;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,6 +96,21 @@ class TicketManagementController extends Controller
         $warningThreshold = $sla->getGlobalWarningThreshold();
 
         return view('staff.tickets.my', compact('tickets', 'technician', 'warningThreshold'));
+    }
+
+    public function offtask(Request $request, AdminDatabaseService $adminDb): View
+    {
+        $dataset = $adminDb->queryOfftaskTickets([
+            'search' => (string) $request->string('search'),
+            'status' => (string) $request->string('status'),
+            'instansi_id' => $request->integer('instansi_id'),
+            'jenis' => (string) $request->string('jenis'),
+            'per_page' => $request->integer('per_page', 15),
+        ]);
+
+        return view('staff.tickets.offtask', [
+            'dataset' => $dataset,
+        ]);
     }
 
     public function show(Ticket $ticket, SlaCalculatorService $sla): View

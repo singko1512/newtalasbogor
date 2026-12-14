@@ -1,0 +1,1149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Models\Ticket;
+use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use stdClass;
+
+class AdminDatabaseService
+{
+    /**
+     * Pemetaan 6 sub menu Data Website Instansi ke kategori database app_md_instansi.
+     *
+     * @var array<string, array{
+     *     slug: string,
+     *     type: string,
+     *     label: string,
+     *     short_label: string,
+     *     description: string
+     * }>
+     */
+    public const WEBSITE_CATEGORIES = [
+        'kabupaten' => [
+            'slug' => 'kabupaten',
+            'type' => 'PEMKAB',
+            'label' => 'Website Kabupaten',
+            'short_label' => 'Kabupaten',
+            'description' => 'Portal induk resmi Pemerintah Kabupaten Bogor dengan domain utama bogorkab.go.id.',
+        ],
+        'dinas' => [
+            'slug' => 'dinas',
+            'type' => 'SKPD',
+            'label' => 'Website Dinas',
+            'short_label' => 'Dinas',
+            'description' => 'Data website resmi seluruh Perangkat Daerah / SKPD dan RSUD di Kabupaten Bogor.',
+        ],
+        'kecamatan' => [
+            'slug' => 'kecamatan',
+            'type' => 'KECAMATAN',
+            'label' => 'Website Kecamatan',
+            'short_label' => 'Kecamatan',
+            'description' => 'Data website resmi seluruh Kecamatan beserta metrik konten, inovasi, dan operator wilayah.',
+        ],
+        'kelurahan' => [
+            'slug' => 'kelurahan',
+            'type' => 'KELURAHAN',
+            'label' => 'Website Kelurahan',
+            'short_label' => 'Kelurahan',
+            'description' => 'Data website resmi seluruh Kelurahan beserta operator pengelola dan status pembaruan.',
+        ],
+        'desa' => [
+            'slug' => 'desa',
+            'type' => 'DESA',
+            'label' => 'Website Desa',
+            'short_label' => 'Desa',
+            'description' => 'Data website resmi Pemerintah Desa berdomain desa.id beserta kecamatan dan tahun registrasi.',
+        ],
+        'lainnya' => [
+            'slug' => 'lainnya',
+            'type' => 'LAINNYA',
+            'label' => 'Website Lainnya',
+            'short_label' => 'Lainnya',
+            'description' => 'Data website instansi mitra, organisasi kedinasan, dan unit non-perangkat daerah.',
+        ],
+    ];
+
+    /** @var array<string, bool> */
+    private array $tableCache = [];
+
+    /**
+     * Ambil ringkasan statistik untuk halaman utama Dashboard Admin lintas 4 menu utama.
+     *
+     * @return array{
+     *     tickets_active: int,
+     *     offtask_total: int,
+     *     offtask_complete: int,
+     *     offtask_pending: int,
+     *     aplikasi_total: int,
+     *     aplikasi_aktif: int,
+     *     aplikasi_nonaktif: int,
+     *     aplikasi_unused: int,
+     *     website_total: int,
+     *     website_with_domain: int,
+     *     website_categories: array<string, array{
+     *         slug: string,
+     *         type: string,
+     *         label: string,
+     *         short_label: string,
+     *         description: string,
+     *         total: int,
+     *         with_domain: int
+     *     }>,
+     *     emails_total: int,
+     *     emails_instansi_count: int
+     * }
+     */
+    public function getDashboardOverviewSummary(): array
+    {
+        $ticketsActive = $this->hasTable('tickets') ? (int) Ticket::query()->count() : 0;
+
+        $offtaskTotal = 0;
+        $offtaskComplete = 0;
+        if ($this->hasTable('app_md_offtask')) {
+            $offtaskTotal = (int) DB::table('app_md_offtask')->where('flag_del', 0)->count();
+            $offtaskComplete = (int) DB::table('app_md_offtask')
+                ->where('flag_del', 0)
+                ->where('reply_state', 'COMPLETE')
+                ->count();
+        }
+
+        $aplikasiTotal = 0;
+        $aplikasiAktif = 0;
+        $aplikasiNonaktif = 0;
+        $aplikasiUnused = 0;
+        if ($this->hasTable('app_md_webdata')) {
+            $stateCounts = DB::table('app_md_webdata')
+                ->selectRaw('app_state, COUNT(*) as total')
+                ->where('flag_del', 0)
+                ->groupBy('app_state')
+                ->pluck('total', 'app_state');
+
+            $aplikasiAktif = (int) ($stateCounts['Aktif'] ?? 0);
+            $aplikasiNonaktif = (int) ($stateCounts['Tidak Aktif'] ?? 0);
+            $aplikasiUnused = (int) ($stateCounts['Tidak Digunakan'] ?? 0);
+            $aplikasiTotal = (int) $stateCounts->sum();
+        }
+
+        $websiteCountsByType = [];
+        if ($this->hasTable('app_md_instansi')) {
+            $rawWebsiteRows = DB::table('app_md_instansi')
+                ->select(['type_instansi', 'opd_web'])
+                ->where('flag_del', 0)
+                ->whereIn('type_instansi', array_column(self::WEBSITE_CATEGORIES, 'type'))
+                ->get();
+
+            foreach ($rawWebsiteRows as $row) {
+                $typeKey = strtoupper(trim((string) $row->type_instansi));
+                if (! isset($websiteCountsByType[$typeKey])) {
+                    $websiteCountsByType[$typeKey] = ['total' => 0, 'with_domain' => 0];
+                }
+                $websiteCountsByType[$typeKey]['total']++;
+                if ($this->normalizeDomain($row->opd_web) !== '') {
+                    $websiteCountsByType[$typeKey]['with_domain']++;
+                }
+            }
+        }
+
+        $websiteCategories = [];
+        $websiteTotal = 0;
+        $websiteWithDomain = 0;
+        foreach (self::WEBSITE_CATEGORIES as $slug => $meta) {
+            $counts = $websiteCountsByType[$meta['type']] ?? ['total' => 0, 'with_domain' => 0];
+            $websiteTotal += $counts['total'];
+            $websiteWithDomain += $counts['with_domain'];
+            $websiteCategories[$slug] = array_merge($meta, $counts);
+        }
+
+        $emailsTotal = 0;
+        $emailsInstansiCount = 0;
+        if ($this->hasTable('app_md_maildata')) {
+            $emailsTotal = (int) DB::table('app_md_maildata')->where('flag_del', 0)->count();
+            $emailsInstansiCount = (int) DB::table('app_md_maildata')
+                ->where('flag_del', 0)
+                ->distinct()
+                ->count('id_instansi');
+        }
+
+        return [
+            'tickets_active' => $ticketsActive,
+            'offtask_total' => $offtaskTotal,
+            'offtask_complete' => $offtaskComplete,
+            'offtask_pending' => max(0, $offtaskTotal - $offtaskComplete),
+            'aplikasi_total' => $aplikasiTotal,
+            'aplikasi_aktif' => $aplikasiAktif,
+            'aplikasi_nonaktif' => $aplikasiNonaktif,
+            'aplikasi_unused' => $aplikasiUnused,
+            'website_total' => $websiteTotal,
+            'website_with_domain' => $websiteWithDomain,
+            'website_categories' => $websiteCategories,
+            'emails_total' => $emailsTotal,
+            'emails_instansi_count' => $emailsInstansiCount,
+        ];
+    }
+
+    /**
+     * Query arsip/riwayat tiket layanan dari tabel app_md_offtask dengan filter dan paginasi.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{
+     *     available: bool,
+     *     rows: LengthAwarePaginator<int, array<string, mixed>>,
+     *     summary: array{total: int, complete: int, proses: int, instansi_count: int},
+     *     instansi_options: array<int, array{id: int, name: string}>,
+     *     jenis_options: array<int, string>
+     * }
+     */
+    public function queryOfftaskTickets(array $filters = []): array
+    {
+        $perPage = $this->sanitizePerPage((int) ($filters['per_page'] ?? 15));
+
+        if (! $this->hasTable('app_md_offtask')) {
+            return [
+                'available' => false,
+                'rows' => $this->emptyPaginator($perPage),
+                'summary' => ['total' => 0, 'complete' => 0, 'proses' => 0, 'instansi_count' => 0],
+                'instansi_options' => [],
+                'jenis_options' => [],
+            ];
+        }
+
+        $hasInstansi = $this->hasTable('app_md_instansi');
+
+        $baseQuery = DB::table('app_md_offtask as o')->where('o.flag_del', 0);
+        if ($hasInstansi) {
+            $baseQuery->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'o.id_instansi');
+        }
+
+        $total = (int) (clone $baseQuery)->count();
+        $complete = (int) (clone $baseQuery)->where('o.reply_state', 'COMPLETE')->count();
+        $instansiCount = (int) (clone $baseQuery)->distinct()->count('o.id_instansi');
+
+        $query = (clone $baseQuery)->select([
+            'o.id_offtask',
+            'o.id_instansi',
+            'o.tgl_offtask',
+            'o.jam_offtask',
+            'o.cap_offtask',
+            'o.note_offtask',
+            'o.reply_state',
+            'o.followup_state',
+            'o.followup_note',
+            'o.tgl_followup',
+            'o.jam_followup',
+            $hasInstansi ? 'i.name_instansi' : DB::raw('NULL as name_instansi'),
+            $hasInstansi ? 'i.type_instansi' : DB::raw('NULL as type_instansi'),
+        ]);
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
+                $sub->where('o.cap_offtask', 'like', $term)
+                    ->orWhere('o.note_offtask', 'like', $term)
+                    ->orWhere('o.followup_note', 'like', $term)
+                    ->orWhere('o.id_offtask', 'like', $term);
+                if ($hasInstansi) {
+                    $sub->orWhere('i.name_instansi', 'like', $term);
+                }
+            });
+        }
+
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status === 'complete') {
+            $query->where('o.reply_state', 'COMPLETE');
+        } elseif ($status === 'proses') {
+            $query->where(function (Builder $sub): void {
+                $sub->whereNull('o.reply_state')
+                    ->orWhere('o.reply_state', '')
+                    ->orWhere('o.reply_state', '!=', 'COMPLETE');
+            });
+        }
+
+        $instansiId = (int) ($filters['instansi_id'] ?? 0);
+        if ($instansiId > 0) {
+            $query->where('o.id_instansi', $instansiId);
+        }
+
+        $jenis = trim((string) ($filters['jenis'] ?? ''));
+        if ($jenis !== '') {
+            $query->where('o.cap_offtask', $jenis);
+        }
+
+        $paginator = $query
+            ->orderByDesc('o.tgl_offtask')
+            ->orderByDesc('o.id_offtask')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $paginator->through(function (stdClass $row): array {
+            $replyState = strtoupper(trim((string) ($row->reply_state ?? '')));
+            $followupState = strtoupper(trim((string) ($row->followup_state ?? '')));
+            $isComplete = $replyState === 'COMPLETE' || $followupState === 'COMPLETE';
+
+            return [
+                'id' => (int) $row->id_offtask,
+                'kode' => sprintf('REQ-%04d', (int) $row->id_offtask),
+                'instansi' => $this->cleanText($row->name_instansi, 'Instansi #'.$row->id_instansi),
+                'type_instansi' => $this->cleanText($row->type_instansi, '-'),
+                'tanggal' => $this->formatDateDisplay($row->tgl_offtask, $row->jam_offtask),
+                'layanan' => $this->cleanText($row->cap_offtask, '-'),
+                'uraian' => $this->cleanText($row->note_offtask, '-'),
+                'status_label' => $isComplete ? 'Selesai (Complete)' : 'Dalam Tindak Lanjut',
+                'is_complete' => $isComplete,
+                'reply_state' => $replyState !== '' ? $replyState : 'DIPROSES',
+                'followup_state' => $followupState !== '' ? $followupState : '-',
+                'followup_note' => $this->cleanText($row->followup_note, 'Belum ada catatan tindak lanjut.'),
+                'tanggal_tindak_lanjut' => $this->formatDateDisplay($row->tgl_followup, $row->jam_followup),
+            ];
+        });
+
+        $instansiOptions = [];
+        if ($hasInstansi) {
+            $instansiOptions = DB::table('app_md_offtask as o')
+                ->join('app_md_instansi as i', 'i.id_instansi', '=', 'o.id_instansi')
+                ->where('o.flag_del', 0)
+                ->where('i.flag_del', 0)
+                ->select(['i.id_instansi', 'i.name_instansi'])
+                ->distinct()
+                ->orderBy('i.name_instansi')
+                ->get()
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_instansi,
+                    'name' => trim((string) $row->name_instansi),
+                ])
+                ->all();
+        }
+
+        $jenisOptions = DB::table('app_md_offtask')
+            ->where('flag_del', 0)
+            ->whereNotNull('cap_offtask')
+            ->where('cap_offtask', '!=', '')
+            ->distinct()
+            ->orderBy('cap_offtask')
+            ->pluck('cap_offtask')
+            ->map(fn (mixed $v): string => trim((string) $v))
+            ->filter(fn (string $v): bool => $v !== '')
+            ->values()
+            ->all();
+
+        return [
+            'available' => true,
+            'rows' => $paginator,
+            'summary' => [
+                'total' => $total,
+                'complete' => $complete,
+                'proses' => max(0, $total - $complete),
+                'instansi_count' => $instansiCount,
+            ],
+            'instansi_options' => $instansiOptions,
+            'jenis_options' => $jenisOptions,
+        ];
+    }
+
+    /**
+     * Query katalog aplikasi pemerintah dari tabel app_md_webdata dengan filter dan paginasi.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{
+     *     available: bool,
+     *     rows: LengthAwarePaginator<int, array<string, mixed>>,
+     *     summary: array{
+     *         total: int,
+     *         aktif: int,
+     *         nonaktif: int,
+     *         unused: int,
+     *         server_diskominfo: int,
+     *         server_dinas: int
+     *     },
+     *     options: array{
+     *         states: array<int, string>,
+     *         hosts: array<int, string>,
+     *         laypemdi: array<int, string>,
+     *         smartcity: array<int, string>,
+     *         instansi: array<int, array{id: int, name: string}>
+     *     }
+     * }
+     */
+    public function queryAplikasi(array $filters = []): array
+    {
+        $perPage = $this->sanitizePerPage((int) ($filters['per_page'] ?? 15));
+
+        if (! $this->hasTable('app_md_webdata')) {
+            return [
+                'available' => false,
+                'rows' => $this->emptyPaginator($perPage),
+                'summary' => [
+                    'total' => 0,
+                    'aktif' => 0,
+                    'nonaktif' => 0,
+                    'unused' => 0,
+                    'server_diskominfo' => 0,
+                    'server_dinas' => 0,
+                ],
+                'options' => [
+                    'states' => [],
+                    'hosts' => [],
+                    'laypemdi' => [],
+                    'smartcity' => [],
+                    'instansi' => [],
+                ],
+            ];
+        }
+
+        $hasInstansi = $this->hasTable('app_md_instansi');
+
+        $allMeta = DB::table('app_md_webdata')
+            ->select(['app_state', 'app_host', 'app_laypemdi', 'app_smartcity'])
+            ->where('flag_del', 0)
+            ->get();
+
+        $summary = [
+            'total' => $allMeta->count(),
+            'aktif' => 0,
+            'nonaktif' => 0,
+            'unused' => 0,
+            'server_diskominfo' => 0,
+            'server_dinas' => 0,
+        ];
+        $states = [];
+        $hosts = [];
+        $laypemdiList = [];
+        $smartCityList = [];
+
+        foreach ($allMeta as $item) {
+            $state = trim((string) ($item->app_state ?? ''));
+            if ($state !== '') {
+                $states[$state] = true;
+            }
+            if ($state === 'Aktif') {
+                $summary['aktif']++;
+            } elseif ($state === 'Tidak Aktif') {
+                $summary['nonaktif']++;
+            } elseif ($state === 'Tidak Digunakan') {
+                $summary['unused']++;
+            }
+
+            $host = trim((string) ($item->app_host ?? ''));
+            if ($host !== '' && $host !== '-') {
+                $hosts[$host] = true;
+            }
+            if ($host === 'Server Diskominfo') {
+                $summary['server_diskominfo']++;
+            } elseif ($host === 'Server Dinas') {
+                $summary['server_dinas']++;
+            }
+
+            $laypemdi = trim((string) ($item->app_laypemdi ?? ''));
+            if ($laypemdi !== '' && $laypemdi !== '-') {
+                $laypemdiList[$laypemdi] = true;
+            }
+
+            $smartCity = trim((string) ($item->app_smartcity ?? ''));
+            if ($smartCity !== '' && $smartCity !== '-') {
+                $smartCityList[$smartCity] = true;
+            }
+        }
+
+        $query = DB::table('app_md_webdata as w')->where('w.flag_del', 0);
+        if ($hasInstansi) {
+            $query->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'w.id_instansi');
+        }
+
+        $query->select([
+            'w.id_webdata',
+            'w.id_instansi',
+            'w.app_name',
+            'w.app_desc',
+            'w.app_year',
+            'w.app_dev',
+            'w.app_mode',
+            'w.app_web',
+            'w.app_smartcity',
+            'w.app_host',
+            'w.app_ip',
+            'w.app_state',
+            'w.app_user',
+            'w.mod_apptype',
+            'w.mod_crud',
+            'w.mod_api',
+            'w.pic_name',
+            'w.pic_hp',
+            'w.comt_webdata',
+            'w.app_anggaran',
+            'w.app_tindaklanjut',
+            'w.app_siaspbe',
+            'w.app_laypemdi',
+            'w.tgl_data',
+            $hasInstansi ? 'i.name_instansi' : DB::raw('NULL as name_instansi'),
+        ]);
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
+                $sub->where('w.app_name', 'like', $term)
+                    ->orWhere('w.app_web', 'like', $term)
+                    ->orWhere('w.app_desc', 'like', $term)
+                    ->orWhere('w.app_ip', 'like', $term)
+                    ->orWhere('w.pic_name', 'like', $term);
+                if ($hasInstansi) {
+                    $sub->orWhere('i.name_instansi', 'like', $term);
+                }
+            });
+        }
+
+        $stateFilter = trim((string) ($filters['state'] ?? ''));
+        if ($stateFilter !== '') {
+            $query->where('w.app_state', $stateFilter);
+        }
+
+        $hostFilter = trim((string) ($filters['host'] ?? ''));
+        if ($hostFilter !== '') {
+            $query->where('w.app_host', $hostFilter);
+        }
+
+        $laypemdiFilter = trim((string) ($filters['laypemdi'] ?? ''));
+        if ($laypemdiFilter !== '') {
+            $query->where('w.app_laypemdi', $laypemdiFilter);
+        }
+
+        $smartCityFilter = trim((string) ($filters['smartcity'] ?? ''));
+        if ($smartCityFilter !== '') {
+            $query->where('w.app_smartcity', $smartCityFilter);
+        }
+
+        $instansiId = (int) ($filters['instansi_id'] ?? 0);
+        if ($instansiId > 0) {
+            $query->where('w.id_instansi', $instansiId);
+        }
+
+        $paginator = $query
+            ->orderByRaw("CASE WHEN w.app_state = 'Aktif' THEN 1 WHEN w.app_state = 'Tidak Aktif' THEN 2 ELSE 3 END")
+            ->orderBy('w.app_name')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $paginator->through(function (stdClass $row): array {
+            $domain = $this->normalizeDomain($row->app_web);
+            $url = $domain !== '' && str_contains($domain, '.') ? 'https://'.$domain : null;
+            $state = trim((string) ($row->app_state ?? ''));
+
+            return [
+                'id' => (int) $row->id_webdata,
+                'app_name' => $this->cleanText($row->app_name, '-'),
+                'app_desc' => $this->cleanText($row->app_desc, '-'),
+                'app_year' => (int) ($row->app_year ?? 0),
+                'instansi' => $this->cleanText($row->name_instansi, 'Instansi #'.$row->id_instansi),
+                'domain' => $domain !== '' ? $domain : '-',
+                'url' => $url,
+                'app_state' => $state !== '' ? $state : '-',
+                'app_host' => $this->cleanText($row->app_host, '-'),
+                'app_ip' => $this->cleanText($row->app_ip, '-'),
+                'app_dev' => $this->cleanText($row->app_dev, '-'),
+                'app_mode' => $this->cleanText($row->app_mode, '-'),
+                'app_user' => $this->cleanText($row->app_user, '-'),
+                'app_smartcity' => $this->cleanText($row->app_smartcity, '-'),
+                'app_laypemdi' => $this->cleanText($row->app_laypemdi, '-'),
+                'mod_apptype' => $this->cleanText($row->mod_apptype, '-'),
+                'mod_crud' => $this->cleanText($row->mod_crud, '-'),
+                'mod_api' => $this->cleanText($row->mod_api, '-'),
+                'pic_name' => $this->cleanText($row->pic_name, '-'),
+                'pic_hp' => $this->cleanText($row->pic_hp, '-'),
+                'app_anggaran' => $this->cleanText($row->app_anggaran, '-'),
+                'app_tindaklanjut' => $this->cleanText($row->app_tindaklanjut, '-'),
+                'app_siaspbe' => $this->cleanText($row->app_siaspbe, '-'),
+                'comt_webdata' => $this->cleanText($row->comt_webdata, '-'),
+            ];
+        });
+
+        $instansiOptions = [];
+        if ($hasInstansi) {
+            $instansiOptions = DB::table('app_md_webdata as w')
+                ->join('app_md_instansi as i', 'i.id_instansi', '=', 'w.id_instansi')
+                ->where('w.flag_del', 0)
+                ->where('i.flag_del', 0)
+                ->select(['i.id_instansi', 'i.name_instansi'])
+                ->distinct()
+                ->orderBy('i.name_instansi')
+                ->get()
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_instansi,
+                    'name' => trim((string) $row->name_instansi),
+                ])
+                ->all();
+        }
+
+        $stateKeys = array_keys($states);
+        sort($stateKeys);
+        $hostKeys = array_keys($hosts);
+        sort($hostKeys);
+        $laypemdiKeys = array_keys($laypemdiList);
+        sort($laypemdiKeys);
+        $smartCityKeys = array_keys($smartCityList);
+        sort($smartCityKeys);
+
+        return [
+            'available' => true,
+            'rows' => $paginator,
+            'summary' => $summary,
+            'options' => [
+                'states' => $stateKeys,
+                'hosts' => $hostKeys,
+                'laypemdi' => $laypemdiKeys,
+                'smartcity' => $smartCityKeys,
+                'instansi' => $instansiOptions,
+            ],
+        ];
+    }
+
+    /**
+     * Query database website instansi untuk salah satu dari 6 sub menu kategori website.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{
+     *     available: bool,
+     *     category: array{
+     *         slug: string,
+     *         type: string,
+     *         label: string,
+     *         short_label: string,
+     *         description: string
+     *     },
+     *     rows: LengthAwarePaginator<int, array<string, mixed>>,
+     *     summary: array{
+     *         total: int,
+     *         with_domain: int,
+     *         without_domain: int,
+     *         total_konten: int,
+     *         total_inovasi: int
+     *     },
+     *     kecamatan_options: array<int, array{id: int, name: string}>,
+     *     tahun_options: array<int, int>
+     * }
+     */
+    public function queryWebsiteInstansi(string $categorySlug, array $filters = []): array
+    {
+        $categoryMeta = self::WEBSITE_CATEGORIES[$categorySlug] ?? self::WEBSITE_CATEGORIES['kabupaten'];
+        $perPage = $this->sanitizePerPage((int) ($filters['per_page'] ?? 15));
+
+        if (! $this->hasTable('app_md_instansi')) {
+            return [
+                'available' => false,
+                'category' => $categoryMeta,
+                'rows' => $this->emptyPaginator($perPage),
+                'summary' => [
+                    'total' => 0,
+                    'with_domain' => 0,
+                    'without_domain' => 0,
+                    'total_konten' => 0,
+                    'total_inovasi' => 0,
+                ],
+                'kecamatan_options' => [],
+                'tahun_options' => [],
+            ];
+        }
+
+        $isDesa = $categoryMeta['type'] === 'DESA';
+        $hasWebDesa = $isDesa && $this->hasTable('app_dat_webdesa');
+        $hasKec = $this->hasTable('app_md_kec');
+        $hasKel = $isDesa && $this->hasTable('app_md_kel');
+
+        $statsRows = DB::table('app_md_instansi as i')
+            ->select(['i.opd_web', 'i.jum_konten', 'i.jum_inovasi'])
+            ->where('i.flag_del', 0)
+            ->where('i.type_instansi', $categoryMeta['type'])
+            ->get();
+
+        $summary = [
+            'total' => $statsRows->count(),
+            'with_domain' => 0,
+            'without_domain' => 0,
+            'total_konten' => 0,
+            'total_inovasi' => 0,
+        ];
+
+        foreach ($statsRows as $item) {
+            if ($this->normalizeDomain($item->opd_web) !== '') {
+                $summary['with_domain']++;
+            } else {
+                $summary['without_domain']++;
+            }
+            $summary['total_konten'] += max(0, (int) ($item->jum_konten ?? 0));
+            $summary['total_inovasi'] += max(0, (int) ($item->jum_inovasi ?? 0));
+        }
+
+        $query = DB::table('app_md_instansi as i')
+            ->where('i.flag_del', 0)
+            ->where('i.type_instansi', $categoryMeta['type']);
+
+        if ($hasWebDesa) {
+            $query->leftJoin('app_dat_webdesa as wd', function ($join): void {
+                $join->on('wd.id_kec', '=', 'i.idx_kec')
+                    ->on('wd.id_kel', '=', 'i.idx_kel')
+                    ->where('wd.flag_del', '=', 0);
+            });
+        }
+        if ($hasKec) {
+            $query->leftJoin('app_md_kec as kec', 'kec.id_kec', '=', 'i.idx_kec');
+        }
+        if ($hasKel) {
+            $query->leftJoin('app_md_kel as kel', 'kel.id_kel', '=', 'i.idx_kel');
+        }
+
+        $query->select([
+            'i.id_instansi',
+            'i.name_instansi',
+            'i.comt_instansi',
+            'i.type_instansi',
+            'i.opd_web',
+            'i.opd_oprnama',
+            'i.opd_oprtelp',
+            'i.opd_oprjab',
+            'i.opd_webnote',
+            'i.idx_kec',
+            'i.idx_kel',
+            'i.jum_konten',
+            'i.jum_inovasi',
+            'i.last_update',
+            'i.tgl_data',
+            $hasKec ? 'kec.name_kec' : DB::raw('NULL as name_kec'),
+            $hasKel ? 'kel.name_kel' : DB::raw('NULL as name_kel'),
+            $hasWebDesa ? 'wd.web_addr' : DB::raw('NULL as web_addr'),
+            $hasWebDesa ? 'wd.reg_thn' : DB::raw('NULL as reg_thn'),
+            $hasWebDesa ? 'wd.web_form' : DB::raw('NULL as web_form'),
+        ]);
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(function (Builder $sub) use ($term, $hasKec, $hasKel, $hasWebDesa): void {
+                $sub->where('i.name_instansi', 'like', $term)
+                    ->orWhere('i.opd_web', 'like', $term)
+                    ->orWhere('i.opd_oprnama', 'like', $term)
+                    ->orWhere('i.opd_oprjab', 'like', $term)
+                    ->orWhere('i.opd_oprtelp', 'like', $term)
+                    ->orWhere('i.comt_instansi', 'like', $term);
+                if ($hasKec) {
+                    $sub->orWhere('kec.name_kec', 'like', $term);
+                }
+                if ($hasKel) {
+                    $sub->orWhere('kel.name_kel', 'like', $term);
+                }
+                if ($hasWebDesa) {
+                    $sub->orWhere('wd.web_addr', 'like', $term);
+                }
+            });
+        }
+
+        $domainStatus = trim((string) ($filters['domain_status'] ?? ''));
+        if ($domainStatus === 'terdaftar') {
+            $query->where(function (Builder $sub) use ($hasWebDesa): void {
+                $sub->where(function (Builder $opd): void {
+                    $opd->whereNotNull('i.opd_web')
+                        ->whereRaw("TRIM(i.opd_web) != ''")
+                        ->whereRaw("TRIM(i.opd_web) != '-'");
+                });
+                if ($hasWebDesa) {
+                    $sub->orWhere(function (Builder $wd): void {
+                        $wd->whereNotNull('wd.web_addr')
+                            ->whereRaw("TRIM(wd.web_addr) != ''")
+                            ->whereRaw("TRIM(wd.web_addr) != '-'");
+                    });
+                }
+            });
+        } elseif ($domainStatus === 'belum') {
+            $query->where(function (Builder $sub): void {
+                $sub->whereNull('i.opd_web')
+                    ->orWhereRaw("TRIM(i.opd_web) = ''")
+                    ->orWhereRaw("TRIM(i.opd_web) = '-'");
+            });
+            if ($hasWebDesa) {
+                $query->where(function (Builder $wd): void {
+                    $wd->whereNull('wd.web_addr')
+                        ->orWhereRaw("TRIM(wd.web_addr) = ''")
+                        ->orWhereRaw("TRIM(wd.web_addr) = '-'");
+                });
+            }
+        }
+
+        if ($isDesa) {
+            $kecId = (int) ($filters['kecamatan_id'] ?? 0);
+            if ($kecId > 0) {
+                $query->where('i.idx_kec', $kecId);
+            }
+
+            $regThn = (int) ($filters['reg_thn'] ?? 0);
+            if ($hasWebDesa && $regThn > 0) {
+                $query->where('wd.reg_thn', $regThn);
+            }
+        }
+
+        $sort = trim((string) ($filters['sort'] ?? 'name_asc'));
+        if ($sort === 'konten_desc') {
+            $query->orderByDesc('i.jum_konten')->orderBy('i.name_instansi');
+        } elseif ($sort === 'inovasi_desc') {
+            $query->orderByDesc('i.jum_inovasi')->orderBy('i.name_instansi');
+        } elseif ($sort === 'update_desc') {
+            $query->orderByDesc('i.last_update')->orderBy('i.name_instansi');
+        } elseif ($sort === 'tahun_desc' && $hasWebDesa) {
+            $query->orderByDesc('wd.reg_thn')->orderBy('i.name_instansi');
+        } else {
+            $query->orderBy('i.name_instansi');
+        }
+
+        $paginator = $query->paginate($perPage)->withQueryString();
+
+        $paginator->through(function (stdClass $row) use ($isDesa): array {
+            $rawDomain = $this->normalizeDomain($row->opd_web);
+            if ($rawDomain === '' && $isDesa) {
+                $rawDomain = $this->normalizeDomain($row->web_addr ?? null);
+            }
+            $url = $rawDomain !== '' && str_contains($rawDomain, '.') ? 'https://'.$rawDomain : null;
+
+            return [
+                'id' => (int) $row->id_instansi,
+                'name' => $this->cleanText($row->name_instansi, '-'),
+                'type' => strtoupper(trim((string) $row->type_instansi)),
+                'domain' => $rawDomain !== '' ? $rawDomain : '-',
+                'has_domain' => $rawDomain !== '',
+                'url' => $url,
+                'operator_nama' => $this->cleanText($row->opd_oprnama, '-'),
+                'operator_jab' => $this->cleanText($row->opd_oprjab, '-'),
+                'operator_telp' => $this->cleanText($row->opd_oprtelp, '-'),
+                'catatan' => $this->cleanText($row->opd_webnote ?: $row->comt_instansi, '-'),
+                'jum_konten' => max(0, (int) ($row->jum_konten ?? 0)),
+                'jum_inovasi' => max(0, (int) ($row->jum_inovasi ?? 0)),
+                'last_update' => $this->formatDateDisplay($row->last_update),
+                'kecamatan' => $this->cleanText($row->name_kec, '-'),
+                'kelurahan' => $this->cleanText($row->name_kel, '-'),
+                'reg_thn' => (int) ($row->reg_thn ?? 0),
+                'web_form' => $this->cleanText($row->web_form, '-'),
+            ];
+        });
+
+        $kecamatanOptions = [];
+        if ($isDesa && $hasKec) {
+            $kecamatanOptions = DB::table('app_md_instansi as i')
+                ->join('app_md_kec as kec', 'kec.id_kec', '=', 'i.idx_kec')
+                ->where('i.flag_del', 0)
+                ->where('i.type_instansi', 'DESA')
+                ->select(['kec.id_kec', 'kec.name_kec'])
+                ->distinct()
+                ->orderBy('kec.name_kec')
+                ->get()
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_kec,
+                    'name' => trim((string) $row->name_kec),
+                ])
+                ->all();
+        }
+
+        $tahunOptions = [];
+        if ($isDesa && $hasWebDesa) {
+            $tahunOptions = DB::table('app_dat_webdesa')
+                ->where('flag_del', 0)
+                ->where('reg_thn', '>', 0)
+                ->distinct()
+                ->orderByDesc('reg_thn')
+                ->pluck('reg_thn')
+                ->map(fn (mixed $v): int => (int) $v)
+                ->all();
+        }
+
+        return [
+            'available' => true,
+            'category' => $categoryMeta,
+            'rows' => $paginator,
+            'summary' => $summary,
+            'kecamatan_options' => $kecamatanOptions,
+            'tahun_options' => $tahunOptions,
+        ];
+    }
+
+    /**
+     * Query direktori akun email @bogorkab.go.id dari tabel app_md_maildata dengan filter dan paginasi.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{
+     *     available: bool,
+     *     rows: LengthAwarePaginator<int, array<string, mixed>>,
+     *     summary: array{
+     *         total: int,
+     *         bogorkab_count: int,
+     *         instansi_count: int,
+     *         with_nip_count: int
+     *     },
+     *     instansi_options: array<int, array{id: int, name: string}>,
+     *     golongan_options: array<int, array{id: int, label: string}>
+     * }
+     */
+    public function queryEmails(array $filters = []): array
+    {
+        $perPage = $this->sanitizePerPage((int) ($filters['per_page'] ?? 15));
+
+        if (! $this->hasTable('app_md_maildata')) {
+            return [
+                'available' => false,
+                'rows' => $this->emptyPaginator($perPage),
+                'summary' => [
+                    'total' => 0,
+                    'bogorkab_count' => 0,
+                    'instansi_count' => 0,
+                    'with_nip_count' => 0,
+                ],
+                'instansi_options' => [],
+                'golongan_options' => [],
+            ];
+        }
+
+        $hasInstansi = $this->hasTable('app_md_instansi');
+        $hasGolongan = $this->hasTable('app_md_golongan');
+
+        $summaryRows = DB::table('app_md_maildata')
+            ->select(['id_instansi', 'data_mail', 'data_nip'])
+            ->where('flag_del', 0)
+            ->get();
+
+        $total = $summaryRows->count();
+        $bogorkabCount = 0;
+        $withNipCount = 0;
+        $instansiSet = [];
+
+        foreach ($summaryRows as $item) {
+            $mail = strtolower(trim((string) ($item->data_mail ?? '')));
+            if (str_contains($mail, '@bogorkab.go.id')) {
+                $bogorkabCount++;
+            }
+            $nip = trim((string) ($item->data_nip ?? ''));
+            if ($nip !== '' && $nip !== '-') {
+                $withNipCount++;
+            }
+            $instansiSet[(int) $item->id_instansi] = true;
+        }
+
+        $query = DB::table('app_md_maildata as m')->where('m.flag_del', 0);
+        if ($hasInstansi) {
+            $query->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi');
+        }
+        if ($hasGolongan) {
+            $query->leftJoin('app_md_golongan as g', 'g.id_golongan', '=', 'm.id_golongan');
+        }
+
+        $query->select([
+            'm.id_maildata',
+            'm.id_instansi',
+            'm.data_name',
+            'm.data_nip',
+            'm.data_nik',
+            'm.id_golongan',
+            'm.data_jab',
+            'm.data_mail',
+            'm.data_phone',
+            'm.comt_maildata',
+            'm.tgl_data',
+            $hasInstansi ? 'i.name_instansi' : DB::raw('NULL as name_instansi'),
+            $hasGolongan ? 'g.code_golongan' : DB::raw('NULL as code_golongan'),
+            $hasGolongan ? 'g.name_golongan' : DB::raw('NULL as name_golongan'),
+        ]);
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
+                $sub->where('m.data_name', 'like', $term)
+                    ->orWhere('m.data_mail', 'like', $term)
+                    ->orWhere('m.data_nip', 'like', $term)
+                    ->orWhere('m.data_jab', 'like', $term)
+                    ->orWhere('m.data_phone', 'like', $term);
+                if ($hasInstansi) {
+                    $sub->orWhere('i.name_instansi', 'like', $term);
+                }
+            });
+        }
+
+        $instansiId = (int) ($filters['instansi_id'] ?? 0);
+        if ($instansiId > 0) {
+            $query->where('m.id_instansi', $instansiId);
+        }
+
+        $golonganId = (int) ($filters['golongan_id'] ?? 0);
+        if ($golonganId > 0) {
+            $query->where('m.id_golongan', $golonganId);
+        }
+
+        $domainFilter = trim((string) ($filters['domain'] ?? ''));
+        if ($domainFilter === 'bogorkab') {
+            $query->where('m.data_mail', 'like', '%@bogorkab.go.id');
+        } elseif ($domainFilter === 'lainnya') {
+            $query->where('m.data_mail', 'not like', '%@bogorkab.go.id');
+        }
+
+        $paginator = $query
+            ->orderByDesc('m.tgl_data')
+            ->orderByDesc('m.id_maildata')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $paginator->through(function (stdClass $row): array {
+            $email = strtolower(trim((string) ($row->data_mail ?? '')));
+            $codeGol = trim((string) ($row->code_golongan ?? ''));
+            $nameGol = trim((string) ($row->name_golongan ?? ''));
+            $golongan = ($codeGol !== '' && $codeGol !== '-')
+                ? ($nameGol !== '' && $nameGol !== '-' ? "{$codeGol} ({$nameGol})" : $codeGol)
+                : '-';
+
+            return [
+                'id' => (int) $row->id_maildata,
+                'name' => $this->cleanText($row->data_name, '-'),
+                'nip' => $this->cleanText($row->data_nip, '-'),
+                'masked_nik' => $this->maskNik($row->data_nik),
+                'golongan' => $golongan,
+                'jabatan' => $this->cleanText($row->data_jab, '-'),
+                'email' => $email !== '' && $email !== '-' ? $email : '-',
+                'is_official_domain' => str_contains($email, '@bogorkab.go.id'),
+                'phone' => $this->cleanText($row->data_phone, '-'),
+                'instansi' => $this->cleanText($row->name_instansi, 'Instansi #'.$row->id_instansi),
+                'keterangan' => $this->cleanText($row->comt_maildata, '-'),
+                'tanggal' => $this->formatDateDisplay($row->tgl_data),
+            ];
+        });
+
+        $instansiOptions = [];
+        if ($hasInstansi) {
+            $instansiOptions = DB::table('app_md_maildata as m')
+                ->join('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi')
+                ->where('m.flag_del', 0)
+                ->where('i.flag_del', 0)
+                ->select(['i.id_instansi', 'i.name_instansi'])
+                ->distinct()
+                ->orderBy('i.name_instansi')
+                ->get()
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_instansi,
+                    'name' => trim((string) $row->name_instansi),
+                ])
+                ->all();
+        }
+
+        $golonganOptions = [];
+        if ($hasGolongan) {
+            $golonganOptions = DB::table('app_md_golongan')
+                ->where('flag_del', 0)
+                ->where('code_golongan', '!=', '-')
+                ->orderBy('id_golongan')
+                ->get(['id_golongan', 'code_golongan', 'name_golongan'])
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_golongan,
+                    'label' => trim((string) $row->code_golongan).' - '.trim((string) $row->name_golongan),
+                ])
+                ->all();
+        }
+
+        return [
+            'available' => true,
+            'rows' => $paginator,
+            'summary' => [
+                'total' => $total,
+                'bogorkab_count' => $bogorkabCount,
+                'instansi_count' => count($instansiSet),
+                'with_nip_count' => $withNipCount,
+            ],
+            'instansi_options' => $instansiOptions,
+            'golongan_options' => $golonganOptions,
+        ];
+    }
+
+    private function hasTable(string $table): bool
+    {
+        if (! array_key_exists($table, $this->tableCache)) {
+            $this->tableCache[$table] = Schema::hasTable($table);
+        }
+
+        return $this->tableCache[$table];
+    }
+
+    /**
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    private function emptyPaginator(int $perPage): LengthAwarePaginator
+    {
+        return new LengthAwarePaginator(
+            [],
+            0,
+            $perPage,
+            Paginator::resolveCurrentPage(),
+            ['path' => Paginator::resolveCurrentPath()]
+        );
+    }
+
+    private function sanitizePerPage(int $perPage): int
+    {
+        if (in_array($perPage, [15, 25, 50, 100], true)) {
+            return $perPage;
+        }
+
+        return 15;
+    }
+
+    private function normalizeDomain(mixed $raw): string
+    {
+        $value = trim((string) ($raw ?? ''));
+        if ($value === '' || $value === '-' || $value === '0') {
+            return '';
+        }
+
+        $value = preg_replace('#^https?://#i', '', $value) ?? $value;
+        $value = rtrim($value, '/');
+
+        return trim($value);
+    }
+
+    private function cleanText(mixed $raw, string $fallback = '-'): string
+    {
+        $value = trim((string) ($raw ?? ''));
+        if ($value === '' || $value === '-') {
+            return $fallback;
+        }
+
+        return $value;
+    }
+
+    private function formatDateDisplay(mixed $date, mixed $time = null): string
+    {
+        $rawDate = trim((string) ($date ?? ''));
+        if ($rawDate === '' || str_starts_with($rawDate, '0000-00-00')) {
+            return '-';
+        }
+
+        try {
+            $formatted = Carbon::parse($rawDate)->translatedFormat('d M Y');
+        } catch (\Throwable) {
+            return $rawDate;
+        }
+
+        $rawTime = trim((string) ($time ?? ''));
+        if ($rawTime !== '' && $rawTime !== '-') {
+            return "{$formatted} ({$rawTime})";
+        }
+
+        return $formatted;
+    }
+
+    private function maskNik(mixed $rawNik): string
+    {
+        $nik = preg_replace('/\D+/', '', trim((string) ($rawNik ?? ''))) ?? '';
+        if (strlen($nik) < 8) {
+            return '-';
+        }
+
+        return substr($nik, 0, 4).str_repeat('*', max(4, strlen($nik) - 8)).substr($nik, -4);
+    }
+}

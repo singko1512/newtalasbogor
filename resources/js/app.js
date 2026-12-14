@@ -1704,6 +1704,10 @@ function initModals(closeMobileNav) {
     const serviceModal = document.querySelector('[data-modal="service"]');
     const portalModal = document.querySelector('[data-modal="portal"]');
     const spbeDomainModal = document.querySelector('[data-modal="spbe-domain"]');
+    const pdfPreviewModal = document.querySelector('[data-modal="pdf-preview"]');
+    const pdfPreviewTitle = pdfPreviewModal?.querySelector('[data-pdf-preview-title]') || null;
+    const pdfPreviewFrame = pdfPreviewModal?.querySelector('[data-pdf-preview-frame]') || null;
+    const modalStack = [];
     let activeModal = null;
     let lastFocusedElement = null;
 
@@ -1711,13 +1715,20 @@ function initModals(closeMobileNav) {
         container.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
     ).filter((node) => node.offsetParent !== null);
 
-    const openModal = (modalEl, triggerEl) => {
+    const openModal = (modalEl, triggerEl, options = {}) => {
         if (!modalEl) {
             return;
         }
+        const stack = Boolean(options.stack);
         closeMobileNav();
+
         if (activeModal && activeModal !== modalEl) {
-            closeModal(false);
+            if (stack) {
+                modalStack.push({ modal: activeModal, trigger: lastFocusedElement });
+                activeModal.setAttribute('aria-hidden', 'true');
+            } else {
+                closeModal(false);
+            }
         }
 
         lastFocusedElement = triggerEl || document.activeElement;
@@ -1756,21 +1767,83 @@ function initModals(closeMobileNav) {
             return;
         }
         const closingModal = activeModal;
+        const closedTrigger = lastFocusedElement;
         closingModal.dispatchEvent(new CustomEvent('talas:modal-closed'));
         closingModal.classList.add('hidden');
         closingModal.classList.remove('flex');
         closingModal.setAttribute('aria-hidden', 'true');
+
+        if (!restoreFocus) {
+            while (modalStack.length > 0) {
+                const stacked = modalStack.pop();
+                if (stacked?.modal) {
+                    stacked.modal.dispatchEvent(new CustomEvent('talas:modal-closed'));
+                    stacked.modal.classList.add('hidden');
+                    stacked.modal.classList.remove('flex');
+                    stacked.modal.setAttribute('aria-hidden', 'true');
+                }
+            }
+        }
+
+        if (restoreFocus && modalStack.length > 0) {
+            const parentEntry = modalStack.pop();
+            activeModal = parentEntry?.modal || null;
+            lastFocusedElement = parentEntry?.trigger || null;
+            if (activeModal) {
+                activeModal.setAttribute('aria-hidden', 'false');
+            }
+            if (closedTrigger instanceof HTMLElement && closedTrigger.offsetParent !== null) {
+                closedTrigger.focus();
+            }
+            return;
+        }
+
         document.body.classList.remove('overflow-hidden');
         activeModal = null;
 
-        if (restoreFocus && lastFocusedElement instanceof HTMLElement) {
+        if (restoreFocus && closedTrigger instanceof HTMLElement) {
             const fallbackFocus = document.querySelector('[data-mobile-nav-toggle]');
-            const focusTarget = lastFocusedElement.offsetParent !== null ? lastFocusedElement : fallbackFocus;
+            const focusTarget = closedTrigger.offsetParent !== null ? closedTrigger : fallbackFocus;
             if (focusTarget instanceof HTMLElement && focusTarget.offsetParent !== null) {
                 focusTarget.focus();
             }
         }
         lastFocusedElement = null;
+    };
+
+    pdfPreviewModal?.addEventListener('talas:modal-closed', () => {
+        if (pdfPreviewFrame instanceof HTMLIFrameElement) {
+            pdfPreviewFrame.removeAttribute('src');
+        }
+    });
+
+    const openPdfPreviewModal = (url, title, triggerEl) => {
+        if (!pdfPreviewModal || !(pdfPreviewFrame instanceof HTMLIFrameElement)) {
+            return false;
+        }
+        if (pdfPreviewTitle) {
+            pdfPreviewTitle.textContent = title || 'Pratinjau Dokumen PDF';
+        }
+        pdfPreviewFrame.src = url;
+        openModal(pdfPreviewModal, triggerEl, { stack: Boolean(activeModal) });
+        return true;
+    };
+
+    const bindPdfPreviewTrigger = (triggerEl, pdfUrl, pdfTitle) => {
+        const cleanUrl = String(pdfUrl || '').trim();
+        if (!/^\/(?!\/).*\.pdf(?:$|\?)/i.test(cleanUrl)) {
+            return;
+        }
+        triggerEl.removeAttribute('target');
+        triggerEl.removeAttribute('rel');
+        triggerEl.setAttribute('aria-haspopup', 'dialog');
+        triggerEl.addEventListener('click', (event) => {
+            if (!pdfPreviewModal) {
+                return;
+            }
+            event.preventDefault();
+            openPdfPreviewModal(cleanUrl, pdfTitle, triggerEl);
+        });
     };
 
     const servicesDataEl = document.getElementById('talas-services-json');
@@ -1842,6 +1915,13 @@ function initModals(closeMobileNav) {
             const right = createNode('span', 'shrink-0 font-mono text-[11px] font-semibold text-[#3f5249]', 'PDF');
 
             docLink.append(left, right);
+
+            bindPdfPreviewTrigger(
+                docLink,
+                doc.url,
+                `${doc.kode || 'SOP'} / ${doc.nama || doc.dokumen || 'Dokumen SOP'}`,
+            );
+
             sopListEl.append(docLink);
         });
     };
@@ -2061,6 +2141,14 @@ function initModals(closeMobileNav) {
             }
             openModal(portalModal, btn);
         });
+    });
+
+    document.querySelectorAll('[data-open-pdf-modal]').forEach((trigger) => {
+        bindPdfPreviewTrigger(
+            trigger,
+            trigger.getAttribute('data-open-pdf-modal') || '',
+            trigger.getAttribute('data-pdf-title') || trigger.textContent?.trim() || 'Pratinjau Dokumen PDF',
+        );
     });
 
     document.querySelectorAll('[data-close-modal], [data-modal-backdrop]').forEach((node) => {

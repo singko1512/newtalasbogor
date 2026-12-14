@@ -64,6 +64,8 @@ class LandingPageTest extends TestCase
         $response->assertSee('(021) 8758605');
         $response->assertSee('diskominfo@bogorkab.go.id');
         $response->assertSee('id="modal-detail-layanan"', false);
+        $response->assertSee('id="modal-preview-pdf"', false);
+        $response->assertSee('data-pdf-preview-frame', false);
         $response->assertDontSee('Unduh PDF SOP');
         $response->assertDontSee('data-modal-service-pdf', false);
         $response->assertSee('id="modal-akses-portal"', false);
@@ -256,12 +258,12 @@ class LandingPageTest extends TestCase
         $response->assertSee('DPMPTSP');
         $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=spbe', false);
         $response->assertSee('Hasil Penilaian SPBE');
-        $response->assertSee('/upl/tauval_2022.pdf', false);
-        $response->assertSee('/upl/tauval_2023.pdf', false);
-        $response->assertSee('/upl/tauval_2024.pdf', false);
-        $response->assertSee('/upl/tauval_2025.pdf', false);
-        $response->assertSee('/upl/perbup63/perbup_63_2020.pdf', false);
-        $response->assertSee('/upl/permen6/permen_6_2025.pdf', false);
+        $response->assertSee('data-open-pdf-modal="/upl/tauval_2022.pdf"', false);
+        $response->assertSee('data-open-pdf-modal="/upl/tauval_2023.pdf"', false);
+        $response->assertSee('data-open-pdf-modal="/upl/tauval_2024.pdf"', false);
+        $response->assertSee('data-open-pdf-modal="/upl/tauval_2025.pdf"', false);
+        $response->assertSee('data-open-pdf-modal="/upl/perbup63/perbup_63_2020.pdf"', false);
+        $response->assertSee('data-open-pdf-modal="/upl/permen6/permen_6_2025.pdf"', false);
         foreach ([
             'upl/tauval_2022.pdf',
             'upl/tauval_2023.pdf',

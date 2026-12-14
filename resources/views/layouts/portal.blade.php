@@ -40,21 +40,107 @@
         <!-- Navigation -->
         <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
             @if ($isStaff)
-                <p class="px-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Antrean &amp; Penanganan</p>
-                <x-nav-item :href="route('staff.dashboard')" :active="request()->routeIs('staff.dashboard')" label="Ringkasan Portal">
+                @php
+                    $isTicketSectionActive = request()->routeIs('staff.tickets.*') || request()->routeIs('staff.assignments.*');
+                    $isWebsiteSectionActive = request()->routeIs('staff.websites.*');
+                    $isWebsiteMenuOpen = $isWebsiteSectionActive || request()->routeIs('staff.dashboard');
+                    $websiteSubmenus = [
+                        ['slug' => 'kabupaten', 'label' => 'Website Kabupaten'],
+                        ['slug' => 'dinas', 'label' => 'Website Dinas'],
+                        ['slug' => 'kecamatan', 'label' => 'Website Kecamatan'],
+                        ['slug' => 'kelurahan', 'label' => 'Website Kelurahan'],
+                        ['slug' => 'desa', 'label' => 'Website Desa'],
+                        ['slug' => 'lainnya', 'label' => 'Website Lainnya'],
+                    ];
+                @endphp
+
+                <x-nav-item :href="route('staff.dashboard')" :active="request()->routeIs('staff.dashboard')" label="Ringkasan Dashboard">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>
                 </x-nav-item>
-                <x-nav-item :href="route('staff.tickets.incoming')" :active="request()->routeIs('staff.tickets.incoming')" label="Permohonan Masuk" :badge="$incomingOpenCount">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z" /></svg>
+
+                <p class="px-3 pt-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Menu Utama</p>
+
+                {{-- 1. Data Tiket Layanan --}}
+                <div>
+                    <div class="talas-transition group flex items-center justify-between rounded-lg {{ $isTicketSectionActive ? 'bg-[#1b4332] text-white font-bold shadow-xs ring-1 ring-white/20 border-l-2 border-[#d49b35]' : 'font-medium text-[#d6ded7] hover:bg-white/10 hover:text-white' }}">
+                        <a href="{{ route('staff.tickets.index') }}" class="flex flex-1 items-center gap-2.5 min-w-0 px-3 py-2 text-[13px]">
+                            <span class="shrink-0 transition-colors {{ $isTicketSectionActive ? 'text-[#d49b35]' : 'text-[#a3b8ad] group-hover:text-white' }}">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 0 1 0 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 0 1 0-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375Z" /></svg>
+                            </span>
+                            <span class="truncate">Data Tiket Layanan</span>
+                        </a>
+                        @if ($incomingOpenCount > 0)
+                            <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums {{ $isTicketSectionActive ? 'bg-[#d49b35] text-[#0b2017]' : 'bg-[#1b4332] text-white ring-1 ring-white/20' }}">
+                                {{ $incomingOpenCount > 99 ? '99+' : $incomingOpenCount }}
+                            </span>
+                        @endif
+                        <button type="button"
+                                data-sidebar-submenu="submenu-tiket"
+                                aria-expanded="{{ $isTicketSectionActive ? 'true' : 'false' }}"
+                                aria-label="Buka submenu Data Tiket Layanan"
+                                class="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a3b8ad] hover:bg-white/10 hover:text-white cursor-pointer">
+                            <svg data-submenu-chevron class="h-3.5 w-3.5 transition-transform duration-150 {{ $isTicketSectionActive ? 'rotate-180' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                        </button>
+                    </div>
+                    <div id="submenu-tiket" class="{{ $isTicketSectionActive ? '' : 'hidden' }} mt-1 ml-4 space-y-0.5 border-l border-white/15 pl-2.5">
+                        <a href="{{ route('staff.tickets.incoming') }}" class="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs {{ request()->routeIs('staff.tickets.incoming') ? 'bg-white/10 font-bold text-[#d49b35]' : 'text-[#c7d7cd] hover:bg-white/5 hover:text-white' }}">
+                            <span>Permohonan Masuk</span>
+                            @if ($incomingOpenCount > 0)
+                                <span class="rounded-full bg-[#d49b35]/20 px-1.5 py-0.2 text-[10px] font-bold text-[#f2c66d] tabular-nums">{{ $incomingOpenCount }}</span>
+                            @endif
+                        </a>
+                        <a href="{{ route('staff.tickets.index') }}" class="block rounded-md px-2.5 py-1.5 text-xs {{ request()->routeIs('staff.tickets.index') || request()->routeIs('staff.tickets.show') ? 'bg-white/10 font-bold text-[#d49b35]' : 'text-[#c7d7cd] hover:bg-white/5 hover:text-white' }}">
+                            Semua E-Tiket
+                        </a>
+                        <a href="{{ route('staff.tickets.my') }}" class="block rounded-md px-2.5 py-1.5 text-xs {{ request()->routeIs('staff.tickets.my') ? 'bg-white/10 font-bold text-[#d49b35]' : 'text-[#c7d7cd] hover:bg-white/5 hover:text-white' }}">
+                            Tugas Bidang Saya
+                        </a>
+                        <a href="{{ route('staff.assignments.index') }}" class="block rounded-md px-2.5 py-1.5 text-xs {{ request()->routeIs('staff.assignments.*') ? 'bg-white/10 font-bold text-[#d49b35]' : 'text-[#c7d7cd] hover:bg-white/5 hover:text-white' }}">
+                            Penugasan Teknisi
+                        </a>
+                        <a href="{{ route('staff.tickets.offtask') }}" class="block rounded-md px-2.5 py-1.5 text-xs {{ request()->routeIs('staff.tickets.offtask') ? 'bg-white/10 font-bold text-[#d49b35]' : 'text-[#c7d7cd] hover:bg-white/5 hover:text-white' }}">
+                            Riwayat Layanan (DB)
+                        </a>
+                    </div>
+                </div>
+
+                {{-- 2. Data Aplikasi --}}
+                <x-nav-item :href="route('staff.aplikasi.index')" :active="request()->routeIs('staff.aplikasi.*')" label="Data Aplikasi">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3" /></svg>
                 </x-nav-item>
-                <x-nav-item :href="route('staff.tickets.index')" :active="request()->routeIs('staff.tickets.index') || request()->routeIs('staff.tickets.show')" label="Semua Tiket">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" /></svg>
-                </x-nav-item>
-                <x-nav-item :href="route('staff.tickets.my')" :active="request()->routeIs('staff.tickets.my')" label="Tugas Bidang Saya">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25" /></svg>
-                </x-nav-item>
-                <x-nav-item :href="route('staff.assignments.index')" :active="request()->routeIs('staff.assignments.*')" label="Penugasan Teknisi">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772" /></svg>
+
+                {{-- 3. Data Website Instansi (Query Database + 6 Sub Menu) --}}
+                <div>
+                    <div class="talas-transition group flex items-center justify-between rounded-lg {{ $isWebsiteSectionActive ? 'bg-[#1b4332] text-white font-bold shadow-xs ring-1 ring-white/20 border-l-2 border-[#d49b35]' : 'font-medium text-[#d6ded7] hover:bg-white/10 hover:text-white' }}">
+                        <a href="{{ route('staff.websites.index') }}" class="flex flex-1 items-center gap-2.5 min-w-0 px-3 py-2 text-[13px]">
+                            <span class="shrink-0 transition-colors {{ $isWebsiteSectionActive ? 'text-[#d49b35]' : 'text-[#a3b8ad] group-hover:text-white' }}">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
+                            </span>
+                            <span class="truncate">Data Website Instansi</span>
+                        </a>
+                        <button type="button"
+                                data-sidebar-submenu="submenu-website"
+                                aria-expanded="{{ $isWebsiteMenuOpen ? 'true' : 'false' }}"
+                                aria-label="Buka submenu Data Website Instansi"
+                                class="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a3b8ad] hover:bg-white/10 hover:text-white cursor-pointer">
+                            <svg data-submenu-chevron class="h-3.5 w-3.5 transition-transform duration-150 {{ $isWebsiteMenuOpen ? 'rotate-180' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                        </button>
+                    </div>
+                    <div id="submenu-website" class="{{ $isWebsiteMenuOpen ? '' : 'hidden' }} mt-1 ml-4 space-y-0.5 border-l border-white/15 pl-2.5">
+                        @foreach ($websiteSubmenus as $sub)
+                            @php($isSubActive = request()->routeIs('staff.websites.category') && request()->route('kategori') === $sub['slug'])
+                            <a href="{{ route('staff.websites.category', $sub['slug']) }}"
+                               class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs {{ $isSubActive ? 'bg-white/10 font-bold text-[#d49b35]' : 'text-[#c7d7cd] hover:bg-white/5 hover:text-white' }}">
+                                <span class="h-1.5 w-1.5 rounded-full {{ $isSubActive ? 'bg-[#d49b35]' : 'bg-white/30' }}" aria-hidden="true"></span>
+                                <span class="truncate">{{ $sub['label'] }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- 4. Data Email Bogorkab --}}
+                <x-nav-item :href="route('staff.emails.index')" :active="request()->routeIs('staff.emails.*')" label="Data Email Bogorkab">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
                 </x-nav-item>
 
                 <p class="px-3 pt-4 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#d49b35]/80">Administrasi &amp; Laporan</p>
@@ -238,5 +324,29 @@
             @yield('content')
         </main>
     </div>
+
+    @if ($isStaff)
+        {{-- Modal Reusable untuk Detail Record Database Admin --}}
+        <div id="admin-record-modal" data-modal class="fixed inset-0 z-50 hidden items-center justify-center bg-[#081710]/70 p-4 backdrop-blur-[1px]">
+            <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#d6ded7] border-t-4 border-t-[#1b4332] bg-white shadow-2xl">
+                <div class="flex items-start justify-between gap-4 border-b border-[#e5ebe6] bg-[#f8faf8] px-6 py-4">
+                    <div class="min-w-0">
+                        <h3 data-admin-modal-title class="font-display truncate text-base font-bold text-[#10231b]">Detail Data</h3>
+                        <p data-admin-modal-subtitle class="mt-0.5 truncate text-xs text-[#3f5249]"></p>
+                    </div>
+                    <button type="button" data-modal-close class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d6ded7] bg-white text-base leading-none text-[#3f5249] hover:bg-[#edf2ed] hover:text-[#10231b] cursor-pointer" aria-label="Tutup">&times;</button>
+                </div>
+                <div class="flex-1 overflow-y-auto px-6 py-5">
+                    <dl data-admin-modal-fields class="grid grid-cols-1 gap-3 sm:grid-cols-2"></dl>
+                </div>
+                <div class="flex items-center justify-end gap-2.5 border-t border-[#e5ebe6] bg-[#f8faf8] px-6 py-3.5">
+                    <button type="button" data-modal-close class="rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-semibold text-[#3f5249] hover:bg-[#edf2ed] cursor-pointer">Tutup</button>
+                    <a data-admin-modal-link href="#" target="_blank" rel="noopener noreferrer" class="hidden items-center gap-1.5 rounded-lg bg-[#1b4332] px-4 py-2 text-xs font-bold text-white hover:bg-[#143325]">
+                        <span>Buka Tautan</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    @endif
 </body>
 </html>

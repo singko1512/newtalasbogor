@@ -217,4 +217,95 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     }
+
+    // 8. Collapsible Sidebar Submenus
+    document.querySelectorAll('[data-sidebar-submenu]').forEach((toggle) => {
+        toggle.addEventListener('click', () => {
+            const targetId = toggle.getAttribute('data-sidebar-submenu');
+            const target = targetId ? document.getElementById(targetId) : null;
+            if (!target) return;
+
+            const isHidden = target.classList.toggle('hidden');
+            toggle.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+            const chevron = toggle.querySelector('[data-submenu-chevron]');
+            if (chevron) {
+                chevron.classList.toggle('rotate-180', !isHidden);
+            }
+        });
+    });
+
+    // 9. Reusable Admin Database Record Detail Modal
+    const adminModal = document.getElementById('admin-record-modal');
+    if (adminModal) {
+        const titleEl = adminModal.querySelector('[data-admin-modal-title]');
+        const subtitleEl = adminModal.querySelector('[data-admin-modal-subtitle]');
+        const fieldsEl = adminModal.querySelector('[data-admin-modal-fields]');
+        const linkEl = adminModal.querySelector('[data-admin-modal-link]');
+
+        document.querySelectorAll('[data-admin-detail-trigger]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const raw = btn.getAttribute('data-admin-detail');
+                if (!raw) return;
+
+                let payload;
+                try {
+                    payload = JSON.parse(raw);
+                } catch {
+                    return;
+                }
+
+                if (titleEl) titleEl.textContent = payload.title || 'Detail Data';
+                if (subtitleEl) subtitleEl.textContent = payload.subtitle || '';
+
+                if (fieldsEl) {
+                    fieldsEl.innerHTML = '';
+                    (payload.fields || []).forEach((field) => {
+                        const row = document.createElement('div');
+                        row.className = 'rounded-lg border border-[#e5ebe6] bg-[#f8faf8] px-3.5 py-2.5';
+                        const dt = document.createElement('dt');
+                        dt.className = 'text-[11px] font-semibold text-[#3f5249]';
+                        dt.textContent = field.label || '-';
+                        const dd = document.createElement('dd');
+                        dd.className = 'mt-0.5 break-words text-xs font-semibold text-[#10231b]';
+                        dd.textContent = field.value || '-';
+                        row.appendChild(dt);
+                        row.appendChild(dd);
+                        fieldsEl.appendChild(row);
+                    });
+                }
+
+                if (linkEl instanceof HTMLAnchorElement) {
+                    if (payload.url) {
+                        linkEl.href = payload.url;
+                        linkEl.classList.remove('hidden');
+                        linkEl.classList.add('inline-flex');
+                    } else {
+                        linkEl.classList.add('hidden');
+                        linkEl.classList.remove('inline-flex');
+                    }
+                }
+
+                adminModal.classList.remove('hidden');
+                adminModal.classList.add('flex');
+            });
+        });
+    }
+
+    // 10. Copy Email / Identifier Helper
+    document.querySelectorAll('[data-copy-text]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const text = btn.getAttribute('data-copy-text') || '';
+            if (!text || !navigator.clipboard) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                const originalLabel = btn.getAttribute('data-copy-label') || 'Salin';
+                btn.textContent = 'Disalin';
+                setTimeout(() => {
+                    btn.textContent = originalLabel;
+                }, 1400);
+            } catch {
+                // Ignore clipboard permission denials silently
+            }
+        });
+    });
 });

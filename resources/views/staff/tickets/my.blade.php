@@ -5,6 +5,8 @@
 @section('subheader', 'E-tiket dan pertanyaan antar-dinas yang saat ini ditugaskan kepada Anda')
 
 @section('content')
+    @include('staff.tickets.partials.nav-tabs')
+
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap gap-2">
             @foreach (['' => 'Semua Tugas', 'assigned' => 'Diterima', 'in_progress' => 'Diproses', 'pending' => 'Menunggu Berkas', 'resolved' => 'Selesai'] as $key => $label)

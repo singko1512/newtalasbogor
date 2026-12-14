@@ -7,6 +7,8 @@
 @section('content')
     @php($isSupervisor = auth()->user()->isSupervisor())
 
+    @include('staff.tickets.partials.nav-tabs')
+
     <!-- Filter Keahlian -->
     <div class="mb-5 flex flex-wrap items-center gap-2">
         <a href="{{ route('staff.assignments.index') }}"

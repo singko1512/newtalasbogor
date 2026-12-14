@@ -38,6 +38,129 @@
         </div>
     </div>
 
+    {{-- 4 Menu Utama Dashboard Admin (Database & Layanan TALAS BOGOR) --}}
+    <div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {{-- Menu 1: Data Tiket Layanan --}}
+        <article class="flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-white p-5 shadow-[0_1px_2px_rgba(16,35,27,0.04)]">
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#edf2ed] text-[#1b4332]">
+                        <svg class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 0 1 0 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 0 1 0-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375Z" /></svg>
+                    </span>
+                    <span class="rounded-full bg-[#fbf4e4] px-2.5 py-0.5 text-[11px] font-bold text-[#784f14]">Menu Utama 1</span>
+                </div>
+                <h3 class="font-display mt-3 text-base font-bold text-[#10231b]">Data Tiket Layanan</h3>
+                <p class="mt-1 text-xs text-[#3f5249]">Kelola antrean E-Tiket aktif dan riwayat permohonan layanan database.</p>
+                <dl class="mt-3.5 grid grid-cols-2 gap-2 rounded-lg border border-[#e5ebe6] bg-[#f8faf8] p-2.5 text-xs">
+                    <div>
+                        <dt class="text-[11px] text-[#3f5249]">E-Tiket Portal</dt>
+                        <dd class="font-display text-lg font-bold text-[#10231b] tabular-nums">{{ number_format($adminSummary['tickets_active'], 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] text-[#3f5249]">Riwayat DB</dt>
+                        <dd class="font-display text-lg font-bold text-[#1b4332] tabular-nums">{{ number_format($adminSummary['offtask_total'], 0, ',', '.') }}</dd>
+                    </div>
+                </dl>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-[#eef2ef] pt-3">
+                <a href="{{ route('staff.tickets.index') }}" class="inline-flex flex-1 items-center justify-center rounded-lg bg-[#1b4332] px-3 py-2 text-xs font-bold text-white hover:bg-[#143325] transition">
+                    Semua E-Tiket
+                </a>
+                <a href="{{ route('staff.tickets.offtask') }}" class="inline-flex items-center justify-center rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed] transition">
+                    Riwayat DB
+                </a>
+            </div>
+        </article>
+
+        {{-- Menu 2: Data Aplikasi --}}
+        <article class="flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-white p-5 shadow-[0_1px_2px_rgba(16,35,27,0.04)]">
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#edf2ed] text-[#1b4332]">
+                        <svg class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3" /></svg>
+                    </span>
+                    <span class="rounded-full bg-[#edf2ed] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">Menu Utama 2</span>
+                </div>
+                <h3 class="font-display mt-3 text-base font-bold text-[#10231b]">Data Aplikasi</h3>
+                <p class="mt-1 text-xs text-[#3f5249]">Inventaris aplikasi pemerintah daerah beserta server, domain, dan PIC.</p>
+                <dl class="mt-3.5 grid grid-cols-2 gap-2 rounded-lg border border-[#e5ebe6] bg-[#f8faf8] p-2.5 text-xs">
+                    <div>
+                        <dt class="text-[11px] text-[#3f5249]">Total Aplikasi</dt>
+                        <dd class="font-display text-lg font-bold text-[#10231b] tabular-nums">{{ number_format($adminSummary['aplikasi_total'], 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] text-[#3f5249]">Status Aktif</dt>
+                        <dd class="font-display text-lg font-bold text-emerald-700 tabular-nums">{{ number_format($adminSummary['aplikasi_aktif'], 0, ',', '.') }}</dd>
+                    </div>
+                </dl>
+            </div>
+            <div class="mt-4 border-t border-[#eef2ef] pt-3">
+                <a href="{{ route('staff.aplikasi.index') }}" class="inline-flex w-full items-center justify-center rounded-lg border border-[#1b4332] bg-white px-3 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#1b4332] hover:text-white transition">
+                    Buka Data Aplikasi &rarr;
+                </a>
+            </div>
+        </article>
+
+        {{-- Menu 3: Data Website Instansi (Query Database + 6 Sub Menu) --}}
+        <article class="flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-white p-5 shadow-[0_1px_2px_rgba(16,35,27,0.04)]">
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0b2017] text-[#d49b35]">
+                        <svg class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
+                    </span>
+                    <span class="rounded-full bg-[#edf2ed] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">Menu Utama 3</span>
+                </div>
+                <div class="mt-3 flex items-baseline justify-between gap-2">
+                    <h3 class="font-display text-base font-bold text-[#10231b]">Data Website Instansi</h3>
+                    <span class="font-display text-sm font-bold text-[#1b4332] tabular-nums">{{ number_format($adminSummary['website_total'], 0, ',', '.') }}</span>
+                </div>
+                <div class="mt-3 grid grid-cols-2 gap-1.5">
+                    @foreach ($adminSummary['website_categories'] as $slug => $cat)
+                        <a href="{{ route('staff.websites.category', $slug) }}"
+                           class="flex items-center justify-between rounded-lg border border-[#e5ebe6] bg-[#f8faf8] px-2.5 py-1.5 text-[11px] font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#edf2ed] transition">
+                            <span class="truncate">{{ $cat['short_label'] }}</span>
+                            <span class="ml-1 font-bold text-[#1b4332] tabular-nums">{{ $cat['total'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+            <div class="mt-4 border-t border-[#eef2ef] pt-3">
+                <a href="{{ route('staff.websites.index') }}" class="inline-flex w-full items-center justify-center rounded-lg border border-[#1b4332] bg-white px-3 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#1b4332] hover:text-white transition">
+                    Query 6 Kategori Website &rarr;
+                </a>
+            </div>
+        </article>
+
+        {{-- Menu 4: Data Email Bogorkab --}}
+        <article class="flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-white p-5 shadow-[0_1px_2px_rgba(16,35,27,0.04)]">
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#edf2ed] text-[#1b4332]">
+                        <svg class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
+                    </span>
+                    <span class="rounded-full bg-[#edf2ed] px-2.5 py-0.5 text-[11px] font-bold text-[#1b4332]">Menu Utama 4</span>
+                </div>
+                <h3 class="font-display mt-3 text-base font-bold text-[#10231b]">Data Email Bogorkab</h3>
+                <p class="mt-1 text-xs text-[#3f5249]">Direktori akun email kedinasan @bogorkab.go.id per ASN dan instansi.</p>
+                <dl class="mt-3.5 grid grid-cols-2 gap-2 rounded-lg border border-[#e5ebe6] bg-[#f8faf8] p-2.5 text-xs">
+                    <div>
+                        <dt class="text-[11px] text-[#3f5249]">Total Akun</dt>
+                        <dd class="font-display text-lg font-bold text-[#10231b] tabular-nums">{{ number_format($adminSummary['emails_total'], 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] text-[#3f5249]">Instansi</dt>
+                        <dd class="font-display text-lg font-bold text-[#1b4332] tabular-nums">{{ number_format($adminSummary['emails_instansi_count'], 0, ',', '.') }}</dd>
+                    </div>
+                </dl>
+            </div>
+            <div class="mt-4 border-t border-[#eef2ef] pt-3">
+                <a href="{{ route('staff.emails.index') }}" class="inline-flex w-full items-center justify-center rounded-lg border border-[#1b4332] bg-white px-3 py-2 text-xs font-bold text-[#1b4332] hover:bg-[#1b4332] hover:text-white transition">
+                    Buka Data Email &rarr;
+                </a>
+            </div>
+        </article>
+    </div>
+
     {{-- Strip Status Ringkas (5 Angka Utama Tanpa Beban Visual) --}}
     <div class="mb-8 overflow-hidden rounded-xl border border-[#d6ded7] bg-white">
         <dl class="grid grid-cols-2 divide-y divide-[#e5ebe6] sm:grid-cols-5 sm:divide-x sm:divide-y-0">

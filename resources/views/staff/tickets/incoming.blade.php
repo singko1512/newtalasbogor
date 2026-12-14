@@ -5,6 +5,8 @@
 @section('subheader', 'Tinjau pengajuan domain dan layanan OPD yang masuk lalu verifikasi dan teruskan ke petugas bidang')
 
 @section('content')
+    @include('staff.tickets.partials.nav-tabs')
+
     <div class="mb-5 rounded-xl border border-[#d6ded7] bg-white shadow-[0_1px_2px_rgba(16,35,27,0.04)] flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <form method="GET" action="{{ route('staff.tickets.incoming') }}" class="flex flex-1 gap-2 max-w-lg">
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nomor e-tiket, domain, nama OPD, atau judul..."

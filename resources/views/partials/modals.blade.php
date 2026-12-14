@@ -630,3 +630,34 @@
         </div>
     </div>
 @endif
+
+{{-- Modal Pop-up Pratinjau PDF SOP (Tampilan Native Browser PDF Viewer) --}}
+<div id="modal-preview-pdf"
+     data-modal="pdf-preview"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-pdf-judul"
+     aria-hidden="true"
+     class="fixed inset-0 z-[60] hidden items-center justify-center bg-[#0b2017]/80 p-2 backdrop-blur-xs sm:p-5">
+    <div data-modal-backdrop class="fixed inset-0" aria-hidden="true"></div>
+    <div data-modal-panel
+         tabindex="-1"
+         class="relative z-10 flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-white/15 bg-[#323639] shadow-2xl">
+        <div class="flex shrink-0 items-center justify-between gap-3 border-b border-black/30 bg-[#323639] px-4 py-2 text-white">
+            <p id="modal-pdf-judul"
+               data-pdf-preview-title
+               class="truncate text-xs font-medium text-[#e8eaed] sm:text-sm">
+                Pratinjau Dokumen PDF
+            </p>
+            <button type="button"
+                    data-close-modal
+                    aria-label="Tutup pratinjau dokumen PDF"
+                    class="talas-transition inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#e8eaed] hover:bg-white/15 hover:text-white">
+                <i data-lucide="x" class="h-4.5 w-4.5 shrink-0" aria-hidden="true"></i>
+            </button>
+        </div>
+        <iframe data-pdf-preview-frame
+                title="Pratinjau Dokumen SOP PDF"
+                class="h-full w-full flex-1 border-0 bg-[#525659]"></iframe>
+    </div>
+</div>
