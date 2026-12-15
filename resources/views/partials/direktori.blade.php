@@ -150,9 +150,12 @@
                                     @foreach ($tabData['scoreweb_links'] as $scoreLink)
                                         @php
                                             $scoreHref = ! empty($scoreLink['route']) && \Illuminate\Support\Facades\Route::has($scoreLink['route'])
-                                                ? route($scoreLink['route'])
+                                                ? route($scoreLink['route'], [], false)
                                                 : $scoreLink['url'];
                                             $isExternalScore = str_starts_with((string) $scoreHref, 'http://') || str_starts_with((string) $scoreHref, 'https://');
+                                            if (! $isExternalScore) {
+                                                $scoreHref = rtrim(request()->getBaseUrl(), '/').'/'.ltrim((string) $scoreHref, '/');
+                                            }
                                         @endphp
                                         <a href="{{ $scoreHref }}"
                                            @if ($isExternalScore) target="_blank" rel="noopener noreferrer" @endif

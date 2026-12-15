@@ -267,6 +267,14 @@ class LandingPageTest extends TestCase
             'href="/talasbogor/public/chikiber"',
             $html,
         );
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/dashboardlayanan?xpage=website_kec&amp;cdx=fafaa4fef83c98a87caac05610503698"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/dashboardlayanan?xpage=website_kel&amp;cdx=ce45724ccb893d1c73a8ae197d1bce8b"',
+            $html,
+        );
     }
 
     public function test_service_catalog_fails_fast_when_referencing_unknown_sop_code(): void
