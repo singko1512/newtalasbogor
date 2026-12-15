@@ -8,6 +8,7 @@
     @php
         $selectedCatId = old('category_id', $preselectedCategory?->id);
         $selectedType = old('ticket_type', $preselectedType ?? 'service_request');
+        $isQuestionMode = $selectedType === \App\Models\Ticket::TYPE_INCIDENT;
     @endphp
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -45,51 +46,95 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label for="ticket-category-select" class="block text-xs font-semibold text-slate-700">Kategori Layanan <span class="text-red-600">*</span></label>
-                                <select id="ticket-category-select" name="category_id" required
-                                    class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
-                                    <option value="">-- Pilih Kategori --</option>
-                                    @foreach ($categories as $category)
-                                        @php
-                                            $defaultUnit = match ($category->slug) {
-                                                'siklus-pengembangan-aplikasi',
-                                                'perubahan-website-aplikasi',
-                                                'perubahan-operator',
-                                                'email-bogorkab' => 'Aplikasi Informatika',
-                                                'penutupan-domain',
-                                                'pengaktifan-domain' => 'Persandian & Keamanan Informasi',
-                                                default => 'Infrastruktur & Jaringan',
-                                            };
-                                        @endphp
-                                        <option value="{{ $category->id }}" data-default-unit="{{ $defaultUnit }}" @selected($selectedCatId == $category->id)>{{ $category->name }}</option>
-                                    @endforeach
-                                </select>
+                        <div data-service-category-group class="space-y-5 {{ $isQuestionMode ? 'hidden' : '' }}">
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label for="ticket-category-select" class="block text-xs font-semibold text-slate-700">Kategori Layanan <span class="text-red-600">*</span></label>
+                                    <select id="ticket-category-select" name="category_id" @required(! $isQuestionMode) @disabled($isQuestionMode)
+                                        class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
+                                        <option value="">-- Pilih Kategori --</option>
+                                        @foreach ($categories as $category)
+                                            @php
+                                                $defaultUnit = match ($category->slug) {
+                                                    'siklus-pengembangan-aplikasi',
+                                                    'perubahan-website-aplikasi',
+                                                    'perubahan-operator',
+                                                    'email-bogorkab' => 'Aplikasi Informatika',
+                                                    'penutupan-domain',
+                                                    'pengaktifan-domain' => 'Persandian & Keamanan Informasi',
+                                                    default => 'Infrastruktur & Jaringan',
+                                                };
+                                            @endphp
+                                            <option value="{{ $category->id }}" data-default-unit="{{ $defaultUnit }}" @selected($selectedCatId == $category->id)>{{ $category->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label for="ticket-subcategory-select" class="block text-xs font-semibold text-slate-700">Subkategori</label>
+                                    <select id="ticket-subcategory-select" name="subcategory_id" data-selected="{{ old('subcategory_id') }}" @disabled($isQuestionMode)
+                                        class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
+                                        <option value="">-- Pilih Kategori Terlebih Dahulu --</option>
+                                    </select>
+                                </div>
                             </div>
 
+                            <p id="ticket-routing-hint" class="hidden rounded-lg border border-[#1b4332]/20 bg-[#edf2ed]/70 px-3.5 py-2 text-xs text-[#10231b]">
+                                Otomatis ditujukan ke bidang: <strong data-routing-unit class="font-bold text-[#1b4332]"></strong>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Rincian Layanan / Form Pertanyaan -->
+                    <div class="p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p data-ticket-section-heading class="text-xs font-bold text-[#10231b]">
+                                {{ $isQuestionMode ? '2. Formulir Pertanyaan ke Pegawai Diskominfo' : '2. Rincian Permohonan Layanan' }}
+                            </p>
+                            <span data-ticket-mode-badge class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ $isQuestionMode ? 'bg-[#fbf4e4] text-[#784f14]' : 'bg-[#edf2ed] text-[#1b4332]' }}">
+                                {{ $isQuestionMode ? 'Mode Bertanya & Konsultasi' : 'Mode Pengajuan Layanan' }}
+                            </span>
+                        </div>
+
+                        {{-- Panel Khusus Tampilan Bertanya (Aktif saat memilih Pertanyaan / Konsultasi / Kendala) --}}
+                        <div data-question-panel class="{{ $isQuestionMode ? '' : 'hidden' }} rounded-xl border border-[#1b4332]/25 bg-[#edf2ed]/60 p-4 space-y-3">
+                            <div class="flex items-start gap-2.5">
+                                <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#1b4332] text-xs font-bold text-white">?</span>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-[#10231b]">Tanyakan Langsung ke Petugas Diskominfo</p>
+                                    <p class="mt-0.5 text-[11px] leading-relaxed text-[#3f5249]">
+                                        Gunakan ruang ini untuk bertanya seputar persyaratan layanan, konsultasi teknis, atau kendala sistem. Lampiran dokumen bersifat opsional.
+                                    </p>
+                                </div>
+                            </div>
                             <div>
-                                <label for="ticket-subcategory-select" class="block text-xs font-semibold text-slate-700">Subkategori</label>
-                                <select id="ticket-subcategory-select" name="subcategory_id" data-selected="{{ old('subcategory_id') }}"
-                                    class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
-                                    <option value="">-- Pilih Kategori Terlebih Dahulu --</option>
-                                </select>
+                                <p class="text-[11px] font-semibold text-[#3f5249]">Pilih topik cepat (opsional):</p>
+                                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                    @foreach ([
+                                        ['label' => 'Tanya Syarat Layanan', 'title' => 'Pertanyaan persyaratan pengajuan layanan ', 'prompt' => 'Halo tim Diskominfo, kami ingin menanyakan syarat dan kelengkapan berkas untuk pengajuan layanan ini.'],
+                                        ['label' => 'Konsultasi Domain / SSL', 'title' => 'Konsultasi teknis pengaturan domain dan SSL ', 'prompt' => 'Halo tim Diskominfo, mohon arahan teknis terkait konfigurasi DNS/subdomain/SSL pada sistem kami.'],
+                                        ['label' => 'Kendala Aplikasi / Web', 'title' => 'Laporan kendala akses website atau aplikasi ', 'prompt' => 'Halo tim Diskominfo, saat ini layanan kami mengalami kendala akses/error dengan kronologi sebagai berikut: '],
+                                        ['label' => 'Tanya Email / Operator', 'title' => 'Pertanyaan akun email @bogorkab.go.id atau operator ', 'prompt' => 'Halo tim Diskominfo, kami ingin menanyakan prosedur pengelolaan akun email kedinasan / operator website instansi kami.'],
+                                    ] as $topic)
+                                        <button type="button"
+                                                data-question-template
+                                                data-template-title="{{ $topic['title'] }}"
+                                                data-template-body="{{ $topic['prompt'] }}"
+                                                class="rounded-lg border border-[#cfd9d2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1b4332] transition hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white cursor-pointer">
+                                            {{ $topic['label'] }}
+                                        </button>
+                                    @endforeach
+                                </div>
                             </div>
                         </div>
 
-                        <p id="ticket-routing-hint" class="hidden rounded-lg border border-[#1b4332]/20 bg-[#edf2ed]/70 px-3.5 py-2 text-xs text-[#10231b]">
-                            Otomatis ditujukan ke bidang: <strong data-routing-unit class="font-bold text-[#1b4332]"></strong>
-                        </p>
-                    </div>
-
-                    <!-- Section 2: Rincian Layanan -->
-                    <div class="p-6 space-y-4">
-                        <p class="text-xs font-bold text-[#10231b]">2. Rincian Permohonan &amp; Pertanyaan</p>
-
                         <div>
-                            <label for="title" class="block text-xs font-semibold text-slate-700">Judul Pengajuan / Pertanyaan <span class="text-red-600">*</span></label>
+                            <label for="title" class="block text-xs font-semibold text-slate-700">
+                                <span data-title-label-text>{{ $isQuestionMode ? 'Judul Pertanyaan / Kendala' : 'Judul Pengajuan Layanan' }}</span>
+                                <span class="text-red-600">*</span>
+                            </label>
                             <input id="title" type="text" name="title" value="{{ old('title') }}" required maxlength="255"
-                                placeholder="Contoh: Pengajuan Pembelian Domain baru simkes.dinkes.go.id"
+                                placeholder="{{ $isQuestionMode ? 'Contoh: Bagaimana syarat dan prosedur pengajuan subdomain baru?' : 'Contoh: Pengajuan Domain baru simkes.dinkes.bogorkab.go.id' }}"
                                 class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                         </div>
 
@@ -123,20 +168,28 @@
                         </div>
 
                         <div>
-                            <label for="description" class="block text-xs font-semibold text-slate-700">Penjelasan Detail atau Pertanyaan ke Pegawai Diskominfo <span class="text-red-600">*</span></label>
+                            <label for="description" class="block text-xs font-semibold text-slate-700">
+                                <span data-description-label-text>{{ $isQuestionMode ? 'Pertanyaan ke Pegawai Diskominfo' : 'Penjelasan Detail' }}</span>
+                                <span class="text-red-600">*</span>
+                            </label>
                             <textarea id="description" name="description" rows="5" required
-                                placeholder="Tuliskan kebutuhan domain/hosting, target penggunaan aplikasi, atau pertanyaan yang ingin dijawab pegawai Diskominfo..."
+                                placeholder="{{ $isQuestionMode ? 'Tuliskan pertanyaan lengkap Anda kepada pegawai Diskominfo atau kronologi kendala yang dialami...' : 'Tuliskan penjelasan detail kebutuhan domain/hosting, spesifikasi layanan, atau target penggunaan aplikasi...' }}"
                                 class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] px-3 py-2.5 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">{{ old('description') }}</textarea>
                         </div>
 
                         <div>
-                            <label for="attachments" class="block text-xs font-semibold text-slate-700">3. Dokumen Pendukung (Surat Permohonan / SK / Screenshot) <span class="text-red-600">*</span></label>
+                            <label for="attachments" class="block text-xs font-semibold text-slate-700">
+                                <span data-attachment-label-text>{{ $isQuestionMode ? '3. Lampiran Screenshot / Dokumen (Opsional saat Bertanya)' : '3. Dokumen Pendukung (Surat Permohonan / SK / Screenshot)' }}</span>
+                                <span data-attachment-required-mark class="text-red-600 {{ $isQuestionMode ? 'hidden' : '' }}">*</span>
+                            </label>
                             <div class="mt-1.5 rounded-xl border border-dashed border-[#cfd9d2] bg-[#f8faf8] p-4">
-                                <input id="attachments" type="file" name="attachments[]" multiple required
+                                <input id="attachments" type="file" name="attachments[]" multiple @required(! $isQuestionMode)
                                     data-file-input data-file-preview="create-file-preview"
                                     accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx"
                                     class="block w-full text-xs text-[#3f5249] file:mr-3 file:rounded-lg file:border file:border-[#cfd9d2] file:bg-white file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-[#10231b] file:shadow-2xs hover:file:bg-slate-100 cursor-pointer">
-                                <p class="mt-2 text-[11px] text-[#3f5249]">Wajib melampirkan minimal 1 dokumen. Maksimal 5 file (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX), masing-masing maks. 5 MB.</p>
+                                <p data-attachment-help-text class="mt-2 text-[11px] text-[#3f5249]">
+                                    {{ $isQuestionMode ? 'Opsional saat bertanya/konsultasi. Anda dapat melampirkan screenshot kendala atau dokumen pendukung (maks. 5 file, @ 5 MB).' : 'Wajib melampirkan minimal 1 dokumen. Maksimal 5 file (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX), masing-masing maks. 5 MB.' }}
+                                </p>
                                 <div id="create-file-preview" class="mt-2.5 space-y-1.5"></div>
                             </div>
                         </div>
@@ -147,8 +200,8 @@
                     <a href="{{ route('pegawai.dashboard') }}" class="rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-100">
                         Batal
                     </a>
-                    <button type="submit" class="rounded-lg bg-[#1b4332] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#143325] cursor-pointer">
-                        Kirim E-Tiket Permohonan
+                    <button type="submit" data-ticket-submit-btn class="rounded-lg bg-[#1b4332] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#143325] cursor-pointer">
+                        {{ $isQuestionMode ? 'Kirim Pertanyaan ke Diskominfo' : 'Kirim E-Tiket Permohonan' }}
                     </button>
                 </div>
             </form>

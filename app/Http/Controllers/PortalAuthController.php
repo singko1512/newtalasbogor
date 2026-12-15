@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\TalasDatabaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -85,7 +86,7 @@ class PortalAuthController extends Controller
     /**
      * Validasi pengajuan login portal operator maupun admin TALAS BOGOR dan arahkan ke dashboard.
      */
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, TalasDatabaseService $databaseService): RedirectResponse
     {
         $validated = $request->validateWithBag('portalLogin', [
             'role' => ['required', 'string', 'in:'.implode(',', self::ALLOWED_ROLES)],
@@ -103,8 +104,9 @@ class PortalAuthController extends Controller
         $role = (string) $validated['role'];
         $instansiValue = trim((string) $validated['instansi']);
 
+        $allRoleOptions = $databaseService->getPortalLoginOptions(config('talas_login', []));
         /** @var array<int, array{value: string, label: string}> $roleOptions */
-        $roleOptions = config("talas_login.{$role}.options", []);
+        $roleOptions = $allRoleOptions[$role]['options'] ?? [];
         $matchedOption = collect($roleOptions)->first(
             static fn (array $option): bool => $option['value'] === $instansiValue
         );
@@ -142,16 +144,26 @@ class PortalAuthController extends Controller
         RateLimiter::hit($throttleKey, 60);
 
         $password = (string) $validated['password'];
-        /** @var User|null $user */
-        $user = User::query()
-            ->with(['role', 'department'])
-            ->where(function ($query) use ($matchedOption): void {
-                $query->where('name', $matchedOption['label'])
-                    ->orWhere('name', $matchedOption['value']);
-            })
-            ->first();
+        $dbAuth = $databaseService->authenticatePortalInstansi($role, $instansiValue, $password);
 
-        if ($user !== null && Hash::check($password, $user->password)) {
+        if ($dbAuth['use_legacy']) {
+            $user = $dbAuth['user'];
+        } else {
+            /** @var User|null $user */
+            $user = User::query()
+                ->with(['role', 'department'])
+                ->where(function ($query) use ($matchedOption): void {
+                    $query->where('name', $matchedOption['label'])
+                        ->orWhere('name', $matchedOption['value']);
+                })
+                ->first();
+
+            if ($user !== null && ! Hash::check($password, $user->password)) {
+                $user = null;
+            }
+        }
+
+        if ($user !== null) {
             if (! $user->isActive()) {
                 $statusMessage = match ($user->account_status) {
                     User::STATUS_PENDING => 'Akun Anda masih menunggu persetujuan dan aktivasi oleh Admin Diskominfo.',
@@ -178,7 +190,7 @@ class PortalAuthController extends Controller
         return $this->failLogin(
             $request,
             'credentials',
-            'Kredensial untuk '.$matchedOption['label'].' belum terverifikasi di server lokal atau kata sandi tidak sesuai.'
+            'Kata sandi untuk '.$matchedOption['label'].' salah. Silakan periksa kembali kata sandi Anda.'
         );
     }
 

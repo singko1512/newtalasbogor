@@ -104,7 +104,7 @@
                         <td>{{ $ticket->requester?->name }}</td>
                         <td>{{ $ticket->department?->code }}</td>
                         <td>{{ $ticket->title }}</td>
-                        <td>{{ $ticket->category?->name }}</td>
+                        <td>{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</td>
                         <td>{{ strtoupper($ticket->priority) }}</td>
                         <td>{{ \App\Models\Ticket::STATUSES[$ticket->status] ?? $ticket->status }}</td>
                         <td>{{ $ticket->assignedTechnician?->user?->name ?? '-' }}</td>

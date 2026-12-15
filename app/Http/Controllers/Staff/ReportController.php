@@ -102,7 +102,7 @@ class ReportController extends Controller
                     $ticket->department?->name,
                     $ticket->title,
                     $ticket->typeLabel(),
-                    $ticket->category?->name,
+                    $ticket->category?->name ?? 'Pertanyaan / Konsultasi',
                     Ticket::PRIORITIES[$ticket->priority] ?? $ticket->priority,
                     Ticket::STATUSES[$ticket->status] ?? $ticket->status,
                     $ticket->assignedTechnician?->user?->name ?? 'Belum ditugaskan',

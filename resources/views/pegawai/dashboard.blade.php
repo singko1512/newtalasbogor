@@ -165,7 +165,7 @@
                                 </td>
                                 <td class="px-5 py-3.5">
                                     <a href="{{ route('pegawai.tickets.show', $ticket) }}" class="font-semibold text-[#10231b] hover:text-[#1b4332] line-clamp-1">{{ $ticket->title }}</a>
-                                    <span class="text-xs text-[#3f5249]">{{ $ticket->category?->name }}</span>
+                                    <span class="text-xs text-[#3f5249]">{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</span>
                                 </td>
                                 <td class="px-5 py-3.5">
                                     @if ($ticket->assignedTechnician)

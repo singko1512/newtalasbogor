@@ -54,7 +54,7 @@
                             </td>
                             <td class="px-5 py-3.5 max-w-xs">
                                 <a href="{{ route('staff.tickets.show', $ticket) }}" class="font-semibold text-slate-900 hover:text-[#1b4332] line-clamp-1">{{ $ticket->title }}</a>
-                                <span class="text-[11px] text-[#3f5249]">{{ $ticket->category?->name }}</span>
+                                <span class="text-[11px] text-[#3f5249]">{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</span>
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap space-y-1">
                                 <div><x-badge-priority :ticket="$ticket" /></div>

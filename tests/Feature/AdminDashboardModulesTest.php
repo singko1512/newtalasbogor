@@ -154,6 +154,191 @@ class AdminDashboardModulesTest extends TestCase
         $this->get(route('staff.tickets.offtask'))->assertForbidden();
     }
 
+    public function test_staff_can_create_edit_update_and_delete_bogorkab_emails_with_database_dropdowns(): void
+    {
+        $this->seedLegacyAdminTables();
+        $petugas = User::query()->where('name', 'INFRASTRUKTUR TEKNOLOGI')->firstOrFail();
+
+        $this->actingAs($petugas, 'staff');
+
+        // 1. Halaman index menampilkan tombol + Tambah Email di baris filter (tanpa Filter/Reset dan tanpa strip atas) + pop-up tersembunyi default
+        $indexResponse = $this->get(route('staff.emails.index'));
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('+ Tambah Email');
+        $indexResponse->assertDontSee('Tampilkan Form');
+        $indexResponse->assertDontSee('>Filter</button>', false);
+        $indexResponse->assertDontSee('>Reset</a>', false);
+        $indexResponse->assertSee('fixed inset-0 z-50 hidden', false);
+        $indexResponse->assertSee('TAMBAH EMAIL');
+        $indexResponse->assertSee('DESKRIPSI');
+        $indexResponse->assertSee('KETERANGAN');
+        $indexResponse->assertSee('DINAS BARU TANPA DOMAIN (SKPD)');
+        $indexResponse->assertSee('III/C - Penata');
+        $indexResponse->assertSee('III/D - Penata Tingkat I');
+
+        // 2. Create (POST /staff/emails) lengkap + pertahankan filter instansi
+        $storeResponse = $this->post(route('staff.emails.store'), [
+            '_filter_instansi_id' => 2,
+            'id_instansi' => 2,
+            'data_name' => 'Siti Aminah',
+            'data_mail' => 'Siti.Aminah@bogorkab.go.id',
+            'data_nip' => '199002022020122001',
+            'data_nik' => '3201029988776655',
+            'id_golongan' => 12,
+            'data_jab' => 'Analis Sistem Informasi',
+            'data_phone' => '081398765432',
+            'comt_maildata' => 'Akun dinas aktif',
+        ]);
+        $storeResponse->assertRedirect(route('staff.emails.index', ['instansi_id' => 2]));
+        $storeResponse->assertSessionHas('success');
+
+        $created = DB::table('app_md_maildata')
+            ->where('data_mail', 'siti.aminah@bogorkab.go.id')
+            ->first();
+        $this->assertNotNull($created);
+        $this->assertSame(51, (int) $created->id_maildata);
+        $this->assertSame(2, (int) $created->id_instansi);
+        $this->assertSame('Siti Aminah', $created->data_name);
+        $this->assertSame('199002022020122001', $created->data_nip);
+        $this->assertSame('3201029988776655', $created->data_nik);
+        $this->assertSame(12, (int) $created->id_golongan);
+        $this->assertSame('Analis Sistem Informasi', $created->data_jab);
+        $this->assertSame('081398765432', $created->data_phone);
+        $this->assertSame('Akun dinas aktif', $created->comt_maildata);
+        $this->assertSame(0, (int) $created->flag_del);
+
+        // 3. Create dengan field opsional kosong (golongan fallback ke '-') dan domain lainnya
+        $minimalResponse = $this->post(route('staff.emails.store'), [
+            'id_instansi' => 4,
+            'data_name' => 'Operator Kecamatan',
+            'data_mail' => 'operator.kec@gmail.com',
+            'data_nip' => '',
+            'data_nik' => '',
+            'id_golongan' => '',
+            'data_jab' => '',
+            'data_phone' => '',
+            'comt_maildata' => '',
+        ]);
+        $minimalResponse->assertRedirect(route('staff.emails.index'));
+        $minimalCreated = DB::table('app_md_maildata')
+            ->where('data_mail', 'operator.kec@gmail.com')
+            ->first();
+        $this->assertNotNull($minimalCreated);
+        $this->assertSame(17, (int) $minimalCreated->id_golongan);
+        $this->assertSame('-', $minimalCreated->data_nip);
+        $this->assertSame('-', $minimalCreated->data_nik);
+        $this->assertSame('-', $minimalCreated->data_jab);
+        $this->assertSame('-', $minimalCreated->data_phone);
+        $this->assertSame('-', $minimalCreated->comt_maildata);
+
+        // 3b. Filter kontekstual: memilih Instansi = 2 menyaring tabel, ringkasan KPI, serta opsi Golongan & Domain yang relevan
+        $filteredByInstansi = $this->get(route('staff.emails.index', ['instansi_id' => 2]));
+        $filteredByInstansi->assertOk();
+        $filteredByInstansi->assertSee('BUDI SANTOSO');
+        $filteredByInstansi->assertSee('Siti Aminah');
+        $filteredByInstansi->assertDontSee('Operator Kecamatan');
+        // Di instansi 2 (hanya @bogorkab.go.id), opsi Domain Lainnya tidak muncul di filter Domain Email
+        $filteredByInstansi->assertViewHas('dataset', function (array $dataset): bool {
+            $domainValues = collect($dataset['domain_options'])->pluck('value')->all();
+
+            return $dataset['summary']['total'] === 2
+                && $dataset['summary']['instansi_count'] === 1
+                && $domainValues === ['bogorkab'];
+        });
+
+        // Memilih Golongan = 12 menyaring tabel dan opsi Instansi pada filter hanya menyisakan DISKOMINFO UJI
+        $filteredByGolongan = $this->get(route('staff.emails.index', ['golongan_id' => 12]));
+        $filteredByGolongan->assertOk();
+        $filteredByGolongan->assertSee('Siti Aminah');
+        $filteredByGolongan->assertDontSee('BUDI SANTOSO');
+        $filteredByGolongan->assertViewHas('dataset', function (array $dataset): bool {
+            $instansiNames = collect($dataset['instansi_options'])->pluck('name')->all();
+
+            return $dataset['summary']['total'] === 1
+                && $instansiNames === ['DISKOMINFO UJI'];
+        });
+
+        // 4. Edit view prefill (?edit=51) otomatis membuka pop-up modal (class flex)
+        $editPage = $this->get(route('staff.emails.index', ['edit' => 51]));
+        $editPage->assertOk();
+        $editPage->assertSee('fixed inset-0 z-50 flex', false);
+        $editPage->assertSee('EDIT EMAIL');
+        $editPage->assertSee('Siti Aminah');
+        $editPage->assertSee('3201029988776655');
+
+        // 5. Update validasi gagal menjaga _edit_id
+        $invalidUpdate = $this->from(route('staff.emails.index', ['edit' => 51]))
+            ->put(route('staff.emails.update', 51), [
+                '_edit_id' => 51,
+                'id_instansi' => 3,
+                'data_name' => 'Siti Aminah',
+                'data_mail' => 'bukan-email-valid',
+            ]);
+        $invalidUpdate->assertRedirect(route('staff.emails.index', ['edit' => 51]));
+        $invalidUpdate->assertSessionHasErrors('data_mail');
+
+        // 6. Update (PUT /staff/emails/51)
+        $updateResponse = $this->put(route('staff.emails.update', 51), [
+            '_edit_id' => 51,
+            'id_instansi' => 3,
+            'data_name' => 'Siti Aminah M.Kom',
+            'data_mail' => 'siti.aminah@bogorkab.go.id',
+            'data_nip' => '199002022020122001',
+            'data_nik' => '3201029988776655',
+            'id_golongan' => 11,
+            'data_jab' => 'Pranata Komputer Ahli Muda',
+            'data_phone' => '081300001111',
+            'comt_maildata' => 'Diperbarui ke Dinas Baru',
+        ]);
+        $updateResponse->assertRedirect(route('staff.emails.index'));
+        $updateResponse->assertSessionHas('success');
+
+        $updated = DB::table('app_md_maildata')->where('id_maildata', 51)->first();
+        $this->assertNotNull($updated);
+        $this->assertSame(3, (int) $updated->id_instansi);
+        $this->assertSame('Siti Aminah M.Kom', $updated->data_name);
+        $this->assertSame(11, (int) $updated->id_golongan);
+        $this->assertSame('Pranata Komputer Ahli Muda', $updated->data_jab);
+
+        // 7. Delete (DELETE /staff/emails/51) melakukan soft delete flag_del = 1
+        $deleteResponse = $this->delete(route('staff.emails.destroy', 51));
+        $deleteResponse->assertRedirect(route('staff.emails.index'));
+        $deleteResponse->assertSessionHas('success');
+
+        $deleted = DB::table('app_md_maildata')->where('id_maildata', 51)->first();
+        $this->assertNotNull($deleted);
+        $this->assertSame(1, (int) $deleted->flag_del);
+
+        $afterDeletePage = $this->get(route('staff.emails.index', ['search' => 'siti.aminah']));
+        $afterDeletePage->assertOk();
+        $afterDeletePage->assertDontSee('siti.aminah@bogorkab.go.id');
+    }
+
+    public function test_non_staff_cannot_mutate_bogorkab_emails(): void
+    {
+        $this->seedLegacyAdminTables();
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+
+        $payload = [
+            'id_instansi' => 2,
+            'data_name' => 'Unauthorized',
+            'data_mail' => 'unauthorized@bogorkab.go.id',
+        ];
+
+        $this->actingAs($operator, 'pegawai');
+        $this->post(route('staff.emails.store'), $payload)->assertRedirect(route('login'));
+        $this->put(route('staff.emails.update', 50), $payload)->assertRedirect(route('login'));
+        $this->delete(route('staff.emails.destroy', 50))->assertRedirect(route('login'));
+
+        $this->actingAs($operator, 'web');
+        $this->post(route('staff.emails.store'), $payload)->assertForbidden();
+        $this->put(route('staff.emails.update', 50), $payload)->assertForbidden();
+        $this->delete(route('staff.emails.destroy', 50))->assertForbidden();
+
+        $this->assertSame(0, (int) DB::table('app_md_maildata')->where('id_maildata', 50)->value('flag_del'));
+        $this->assertDatabaseMissing('app_md_maildata', ['data_mail' => 'unauthorized@bogorkab.go.id']);
+    }
+
     private function seedLegacyAdminTables(): void
     {
         Schema::create('app_md_kec', function (Blueprint $table): void {
@@ -244,6 +429,7 @@ class AdminDashboardModulesTest extends TestCase
             $table->string('data_mail');
             $table->string('data_phone')->default('-');
             $table->string('comt_maildata')->default('-');
+            $table->string('id_user')->default('1');
             $table->dateTime('tgl_data')->nullable();
             $table->tinyInteger('flag_del')->default(0);
         });
@@ -266,10 +452,24 @@ class AdminDashboardModulesTest extends TestCase
         DB::table('app_md_kec')->insert(['id_kec' => 10, 'name_kec' => 'BABAKAN MADANG']);
         DB::table('app_md_kel')->insert(['id_kel' => 20, 'id_kec' => 10, 'name_kel' => 'SENTUL']);
         DB::table('app_md_golongan')->insert([
-            'id_golongan' => 11,
-            'code_golongan' => 'III/C',
-            'name_golongan' => 'Penata',
-            'flag_del' => 0,
+            [
+                'id_golongan' => 11,
+                'code_golongan' => 'III/C',
+                'name_golongan' => 'Penata',
+                'flag_del' => 0,
+            ],
+            [
+                'id_golongan' => 12,
+                'code_golongan' => 'III/D',
+                'name_golongan' => 'Penata Tingkat I',
+                'flag_del' => 0,
+            ],
+            [
+                'id_golongan' => 17,
+                'code_golongan' => '-',
+                'name_golongan' => '-',
+                'flag_del' => 0,
+            ],
         ]);
 
         DB::table('app_md_instansi')->insert([

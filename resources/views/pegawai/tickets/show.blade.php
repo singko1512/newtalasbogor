@@ -2,7 +2,7 @@
 
 @section('title', 'Detail E-Tiket ' . $ticket->ticket_number)
 @section('header', $ticket->ticket_number . ' — Detail & Tanya Pegawai Diskominfo')
-@section('subheader', $ticket->category?->name . ' · ' . $ticket->department?->name)
+@section('subheader', ($ticket->category?->name ?? 'Pertanyaan / Konsultasi') . ' · ' . ($ticket->department?->name ?? ''))
 
 @section('content')
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -188,7 +188,7 @@
             <div class="rounded-xl border border-[#d6ded7] bg-white shadow-[0_1px_2px_rgba(16,35,27,0.04)] p-5">
                 <h3 class="text-xs font-bold text-[#3f5249]">Rincian Pengajuan</h3>
                 <dl class="mt-3 divide-y divide-slate-100 text-xs">
-                    <div class="flex justify-between gap-2 py-2"><dt class="text-[#3f5249]">Kategori</dt><dd class="text-right font-semibold text-slate-900">{{ $ticket->category?->name }}</dd></div>
+                    <div class="flex justify-between gap-2 py-2"><dt class="text-[#3f5249]">Kategori</dt><dd class="text-right font-semibold text-slate-900">{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</dd></div>
                     @if ($ticket->subcategory)
                         <div class="flex justify-between gap-2 py-2"><dt class="text-[#3f5249]">Subkategori</dt><dd class="text-right text-slate-800">{{ $ticket->subcategory->name }}</dd></div>
                     @endif

@@ -2,7 +2,7 @@
 
 @section('title', 'Kelola E-Tiket ' . $ticket->ticket_number)
 @section('header', $ticket->ticket_number . ' — Kelola Permohonan & Tanya Jawab')
-@section('subheader', ($ticket->department?->name ?? 'OPD') . ' · ' . ($ticket->category?->name ?? 'Layanan'))
+@section('subheader', ($ticket->department?->name ?? 'OPD') . ' · ' . ($ticket->category?->name ?? 'Pertanyaan / Konsultasi'))
 
 @section('content')
     @php

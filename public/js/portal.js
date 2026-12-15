@@ -73,6 +73,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const updateRoutingHint = () => {
         if (!routingHint || !routingUnitEl || !categorySelect) return;
+        if (categorySelect.disabled) {
+            routingHint.classList.add('hidden');
+            return;
+        }
         const selectedSub = subcategorySelect?.options[subcategorySelect.selectedIndex];
         const subSpecialty = selectedSub?.getAttribute('data-specialty');
         const selectedCat = categorySelect.options[categorySelect.selectedIndex];
@@ -305,6 +309,256 @@ document.addEventListener('DOMContentLoaded', () => {
                 }, 1400);
             } catch {
                 // Ignore clipboard permission denials silently
+            }
+        });
+    });
+
+    // 11. Ticket Form Mode Switcher: Penjelasan Detail vs Bertanya ke Diskominfo
+    const ticketTypeRadios = document.querySelectorAll('input[name="ticket_type"]');
+    const questionPanel = document.querySelector('[data-question-panel]');
+    const serviceCategoryGroup = document.querySelector('[data-service-category-group]');
+    if (ticketTypeRadios.length > 0 && questionPanel) {
+        const sectionHeading = document.querySelector('[data-ticket-section-heading]');
+        const modeBadge = document.querySelector('[data-ticket-mode-badge]');
+        const titleLabelText = document.querySelector('[data-title-label-text]');
+        const titleInput = document.getElementById('title');
+        const descLabelText = document.querySelector('[data-description-label-text]');
+        const descInput = document.getElementById('description');
+        const attachLabelText = document.querySelector('[data-attachment-label-text]');
+        const attachRequiredMark = document.querySelector('[data-attachment-required-mark]');
+        const attachInput = document.getElementById('attachments');
+        const attachHelpText = document.querySelector('[data-attachment-help-text]');
+        const submitBtn = document.querySelector('[data-ticket-submit-btn]');
+
+        const applyTicketMode = () => {
+            const checkedRadio = document.querySelector('input[name="ticket_type"]:checked');
+            const isQuestion = checkedRadio?.value === 'incident';
+
+            questionPanel.classList.toggle('hidden', !isQuestion);
+            if (serviceCategoryGroup) {
+                serviceCategoryGroup.classList.toggle('hidden', isQuestion);
+            }
+            if (categorySelect instanceof HTMLSelectElement) {
+                categorySelect.required = !isQuestion;
+                categorySelect.disabled = isQuestion;
+            }
+            if (subcategorySelect instanceof HTMLSelectElement) {
+                subcategorySelect.disabled = isQuestion;
+            }
+            updateRoutingHint();
+
+            if (sectionHeading) {
+                sectionHeading.textContent = isQuestion
+                    ? '2. Formulir Pertanyaan ke Pegawai Diskominfo'
+                    : '2. Rincian Permohonan Layanan';
+            }
+            if (modeBadge) {
+                modeBadge.textContent = isQuestion ? 'Mode Bertanya & Konsultasi' : 'Mode Pengajuan Layanan';
+                modeBadge.classList.toggle('bg-[#fbf4e4]', isQuestion);
+                modeBadge.classList.toggle('text-[#784f14]', isQuestion);
+                modeBadge.classList.toggle('bg-[#edf2ed]', !isQuestion);
+                modeBadge.classList.toggle('text-[#1b4332]', !isQuestion);
+            }
+            if (titleLabelText) {
+                titleLabelText.textContent = isQuestion ? 'Judul Pertanyaan / Kendala' : 'Judul Pengajuan Layanan';
+            }
+            if (titleInput instanceof HTMLInputElement) {
+                titleInput.placeholder = isQuestion
+                    ? 'Contoh: Bagaimana syarat dan prosedur pengajuan subdomain baru?'
+                    : 'Contoh: Pengajuan Domain baru simkes.dinkes.bogorkab.go.id';
+            }
+            if (descLabelText) {
+                descLabelText.textContent = isQuestion ? 'Pertanyaan ke Pegawai Diskominfo' : 'Penjelasan Detail';
+            }
+            if (descInput instanceof HTMLTextAreaElement) {
+                descInput.placeholder = isQuestion
+                    ? 'Tuliskan pertanyaan lengkap Anda kepada pegawai Diskominfo atau kronologi kendala yang dialami...'
+                    : 'Tuliskan penjelasan detail kebutuhan domain/hosting, spesifikasi layanan, atau target penggunaan aplikasi...';
+            }
+            if (attachLabelText) {
+                attachLabelText.textContent = isQuestion
+                    ? '3. Lampiran Screenshot / Dokumen (Opsional saat Bertanya)'
+                    : '3. Dokumen Pendukung (Surat Permohonan / SK / Screenshot)';
+            }
+            if (attachRequiredMark) {
+                attachRequiredMark.classList.toggle('hidden', isQuestion);
+            }
+            if (attachInput instanceof HTMLInputElement) {
+                attachInput.required = !isQuestion;
+            }
+            if (attachHelpText) {
+                attachHelpText.textContent = isQuestion
+                    ? 'Opsional saat bertanya/konsultasi. Anda dapat melampirkan screenshot kendala atau dokumen pendukung (maks. 5 file, @ 5 MB).'
+                    : 'Wajib melampirkan minimal 1 dokumen. Maksimal 5 file (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX), masing-masing maks. 5 MB.';
+            }
+            if (submitBtn) {
+                submitBtn.textContent = isQuestion ? 'Kirim Pertanyaan ke Diskominfo' : 'Kirim E-Tiket Permohonan';
+            }
+        };
+
+        ticketTypeRadios.forEach((radio) => {
+            radio.addEventListener('change', applyTicketMode);
+        });
+        applyTicketMode();
+
+        document.querySelectorAll('[data-question-template]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const tplTitle = btn.getAttribute('data-template-title') || '';
+                const tplBody = btn.getAttribute('data-template-body') || '';
+                if (titleInput instanceof HTMLInputElement && !titleInput.value.trim()) {
+                    titleInput.value = tplTitle;
+                }
+                if (descInput instanceof HTMLTextAreaElement) {
+                    if (!descInput.value.trim()) {
+                        descInput.value = tplBody;
+                    }
+                    descInput.focus();
+                }
+            });
+        });
+    }
+
+    // Pop-up Tambah / Edit Data Email & Auto-Filter Kontekstual
+    const emailFilterForm = document.querySelector('form[data-email-filter-form]');
+    if (emailFilterForm instanceof HTMLFormElement) {
+        const submitEmailFilter = () => {
+            if (typeof emailFilterForm.requestSubmit === 'function') {
+                emailFilterForm.requestSubmit();
+            } else {
+                emailFilterForm.submit();
+            }
+        };
+
+        emailFilterForm.querySelectorAll('select[data-email-auto-filter]').forEach((select) => {
+            select.addEventListener('change', submitEmailFilter);
+        });
+
+        const searchInput = emailFilterForm.querySelector('input[data-email-search-input]');
+        const searchClearBtn = emailFilterForm.querySelector('[data-email-search-clear]');
+        if (searchInput instanceof HTMLInputElement) {
+            if (window.sessionStorage.getItem('talas_email_search_focus') === '1') {
+                window.sessionStorage.removeItem('talas_email_search_focus');
+                searchInput.focus();
+                const len = searchInput.value.length;
+                searchInput.setSelectionRange(len, len);
+            }
+
+            let searchTimer = null;
+            searchInput.addEventListener('input', () => {
+                if (searchTimer !== null) {
+                    window.clearTimeout(searchTimer);
+                }
+                searchTimer = window.setTimeout(() => {
+                    window.sessionStorage.setItem('talas_email_search_focus', '1');
+                    submitEmailFilter();
+                }, 450);
+            });
+
+            searchInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    if (searchTimer !== null) {
+                        window.clearTimeout(searchTimer);
+                    }
+                    window.sessionStorage.setItem('talas_email_search_focus', '1');
+                    submitEmailFilter();
+                }
+            });
+        }
+
+        if (searchClearBtn instanceof HTMLButtonElement && searchInput instanceof HTMLInputElement) {
+            searchClearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                window.sessionStorage.setItem('talas_email_search_focus', '1');
+                submitEmailFilter();
+            });
+        }
+    }
+
+    const emailCrudModal = document.getElementById('email-crud-modal');
+    const emailCrudForm = document.querySelector('form[data-email-crud-form]');
+    const emailCreateOpenBtn = document.querySelector('[data-email-create-open]');
+    if (emailCrudModal && emailCrudForm instanceof HTMLFormElement) {
+        const emailModalTitle = emailCrudModal.querySelector('[data-email-modal-title]');
+        const emailModalDot = emailCrudModal.querySelector('[data-email-modal-dot]');
+        const emailCloseButtons = emailCrudModal.querySelectorAll('[data-email-modal-close]');
+
+        const closeEmailModal = (cancelUrl) => {
+            if (cancelUrl) {
+                window.location.href = cancelUrl;
+                return;
+            }
+            emailCrudModal.classList.add('hidden');
+            emailCrudModal.classList.remove('flex');
+        };
+
+        emailCloseButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                closeEmailModal(btn.getAttribute('data-edit-cancel-url'));
+            });
+        });
+
+        emailCrudModal.addEventListener('click', (event) => {
+            if (event.target === emailCrudModal) {
+                const primaryCloseBtn = emailCrudModal.querySelector('[data-email-modal-close]');
+                closeEmailModal(primaryCloseBtn?.getAttribute('data-edit-cancel-url') || null);
+            }
+        });
+
+        if (emailCreateOpenBtn instanceof HTMLButtonElement) {
+            emailCreateOpenBtn.addEventListener('click', () => {
+                const storeAction = emailCrudForm.getAttribute('data-store-action');
+                if (storeAction) {
+                    emailCrudForm.setAttribute('action', storeAction);
+                }
+                emailCrudForm.querySelectorAll('input[name="_method"]').forEach((el) => el.remove());
+                const editIdInput = emailCrudForm.querySelector('input[name="_edit_id"]');
+                if (editIdInput instanceof HTMLInputElement) {
+                    editIdInput.value = '';
+                }
+                [
+                    'id_instansi',
+                    'data_name',
+                    'data_mail',
+                    'data_nip',
+                    'data_nik',
+                    'id_golongan',
+                    'data_jab',
+                    'data_phone',
+                    'comt_maildata',
+                ].forEach((fieldName) => {
+                    const field = emailCrudForm.elements.namedItem(fieldName);
+                    if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+                        field.value = '';
+                    }
+                });
+                emailCrudForm.querySelectorAll('[data-email-field-error]').forEach((el) => el.remove());
+                emailCloseButtons.forEach((btn) => btn.removeAttribute('data-edit-cancel-url'));
+
+                if (emailModalTitle) {
+                    emailModalTitle.textContent = 'TAMBAH EMAIL';
+                }
+                if (emailModalDot) {
+                    emailModalDot.classList.remove('bg-[#b45309]');
+                    emailModalDot.classList.add('bg-[#1b4332]');
+                }
+
+                emailCrudModal.classList.remove('hidden');
+                emailCrudModal.classList.add('flex');
+
+                const instansiField = emailCrudForm.elements.namedItem('id_instansi');
+                if (instansiField instanceof HTMLElement) {
+                    instansiField.focus();
+                }
+            });
+        }
+    }
+
+    document.querySelectorAll('form[data-confirm-submit]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            const message = form.getAttribute('data-confirm-submit') || 'Lanjutkan tindakan ini?';
+            if (!window.confirm(message)) {
+                event.preventDefault();
             }
         });
     });

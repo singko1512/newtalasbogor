@@ -80,7 +80,7 @@
                                 <p class="text-[11px] text-[#3f5249]">{{ $ticket->requester?->name }} &middot; {{ $ticket->department?->code }}</p>
                             </td>
                             <td class="px-5 py-3.5 text-slate-700">
-                                <p class="font-semibold">{{ $ticket->category?->name }}</p>
+                                <p class="font-semibold">{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</p>
                                 @if ($ticket->subcategory)
                                     <p class="text-[11px] text-[#3f5249]">{{ $ticket->subcategory->name }} ({{ $ticket->subcategory->default_specialty }})</p>
                                 @endif

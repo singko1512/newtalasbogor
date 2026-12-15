@@ -30,12 +30,16 @@ class TicketWorkflowService
      */
     public function createTicket(User $requester, array $data, array $uploadedFiles = [], ?string $ipAddress = null): Ticket
     {
-        $targetTechnician = $this->resolveTargetTechnician(
-            (int) $data['category_id'],
-            isset($data['subcategory_id']) && $data['subcategory_id'] !== '' ? (int) $data['subcategory_id'] : null,
-        );
+        $categoryId = ! empty($data['category_id']) ? (int) $data['category_id'] : null;
+        $subcategoryId = ($categoryId !== null && isset($data['subcategory_id']) && $data['subcategory_id'] !== '')
+            ? (int) $data['subcategory_id']
+            : null;
 
-        $ticket = DB::transaction(function () use ($requester, $data, $uploadedFiles, $ipAddress, $targetTechnician): Ticket {
+        $targetTechnician = $categoryId !== null
+            ? $this->resolveTargetTechnician($categoryId, $subcategoryId)
+            : null;
+
+        $ticket = DB::transaction(function () use ($requester, $data, $uploadedFiles, $ipAddress, $targetTechnician, $categoryId, $subcategoryId): Ticket {
             $now = now();
             $priority = $data['urgency'];
             $dueDates = $this->slaCalculator->calculateDueDates($priority, $now);
@@ -44,8 +48,8 @@ class TicketWorkflowService
                 'ticket_number' => $this->numberGenerator->generate(),
                 'user_id' => $requester->id,
                 'department_id' => $requester->department_id ?? $data['department_id'],
-                'category_id' => $data['category_id'],
-                'subcategory_id' => $data['subcategory_id'] ?? null,
+                'category_id' => $categoryId,
+                'subcategory_id' => $subcategoryId,
                 'assigned_technician_id' => $targetTechnician?->id,
                 'title' => $data['title'],
                 'ticket_type' => $data['ticket_type'],

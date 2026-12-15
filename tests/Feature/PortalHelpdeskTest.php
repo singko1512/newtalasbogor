@@ -254,4 +254,61 @@ class PortalHelpdeskTest extends TestCase
         $response->assertRedirect(route('pegawai.tickets.create'));
         $response->assertSessionHasErrors(['attachments']);
     }
+
+    public function test_ticket_create_separates_penjelasan_detail_and_question_mode(): void
+    {
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $staff = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+
+        $this->actingAs($operator, 'pegawai');
+
+        // Mode Pengajuan Layanan: menampilkan blok Kategori Layanan & Penjelasan Detail (bukan Pertanyaan ke Pegawai)
+        $serviceCreate = $this->get(route('pegawai.tickets.create'));
+        $serviceCreate->assertOk();
+        $serviceCreate->assertSee('<div data-service-category-group class="space-y-5 ">', false);
+        $serviceCreate->assertSee('<span data-description-label-text>Penjelasan Detail</span>', false);
+        $serviceCreate->assertDontSee('Penjelasan Detail atau Pertanyaan ke Pegawai Diskominfo');
+
+        // Mode Bertanya (?type=incident): blok Kategori Layanan & Subkategori disembunyikan, form khusus bertanya
+        $questionCreate = $this->get(route('pegawai.tickets.create', ['type' => Ticket::TYPE_INCIDENT]));
+        $questionCreate->assertOk();
+        $questionCreate->assertSee('<div data-service-category-group class="space-y-5 hidden">', false);
+        $questionCreate->assertSee('Tanyakan Langsung ke Petugas Diskominfo');
+        $questionCreate->assertSee('<span data-description-label-text>Pertanyaan ke Pegawai Diskominfo</span>', false);
+        $questionCreate->assertSee('Kirim Pertanyaan ke Diskominfo');
+
+        // Pengajuan layanan baru tetap wajib memilih kategori layanan
+        $missingCategoryService = $this->from(route('pegawai.tickets.create'))->post(route('pegawai.tickets.store'), [
+            'title' => 'Pengajuan Layanan Tanpa Kategori',
+            'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+            'urgency' => Ticket::PRIORITY_MEDIUM,
+            'description' => 'Mencoba kirim pengajuan layanan tanpa memilih kategori layanan.',
+        ]);
+        $missingCategoryService->assertRedirect(route('pegawai.tickets.create'));
+        $missingCategoryService->assertSessionHasErrors(['category_id']);
+
+        // Mengirim pertanyaan (ticket_type=incident) berhasil tanpa kategori layanan dan tanpa lampiran wajib
+        $storeQuestion = $this->post(route('pegawai.tickets.store'), [
+            'title' => 'Tanya syarat teknis subdomain instansi baru',
+            'ticket_type' => Ticket::TYPE_INCIDENT,
+            'urgency' => Ticket::PRIORITY_MEDIUM,
+            'description' => 'Mohon informasi syarat surat tugas dan konfigurasi IP DNS sebelum pengajuan.',
+        ]);
+
+        $ticket = Ticket::query()->where('title', 'Tanya syarat teknis subdomain instansi baru')->firstOrFail();
+        $storeQuestion->assertRedirect(route('pegawai.tickets.show', $ticket));
+        $this->assertSame(Ticket::TYPE_INCIDENT, $ticket->ticket_type);
+        $this->assertNull($ticket->category_id);
+        $this->assertNull($ticket->subcategory_id);
+
+        $this->get(route('pegawai.tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee('Pertanyaan / Konsultasi');
+
+        $this->actingAs($staff, 'staff');
+        $this->get(route('staff.tickets.incoming'))
+            ->assertOk()
+            ->assertSee('Tanya syarat teknis subdomain instansi baru')
+            ->assertSee('Pertanyaan / Konsultasi');
+    }
 }

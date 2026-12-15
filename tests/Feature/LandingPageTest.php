@@ -67,6 +67,11 @@ class LandingPageTest extends TestCase
         $response->assertSee('(021) 8758605');
         $response->assertSee('diskominfo@bogorkab.go.id');
         $response->assertSee('id="modal-detail-layanan"', false);
+        $response->assertSeeInOrder([
+            'id="modal-detail-layanan"',
+            'href="'.route('login').'"',
+            'Ajukan via Login Portal',
+        ], false);
         $response->assertSee('id="modal-preview-pdf"', false);
         $response->assertSee('data-pdf-preview-frame', false);
         $response->assertDontSee('Unduh PDF SOP');

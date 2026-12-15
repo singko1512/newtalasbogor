@@ -15,14 +15,20 @@ class StoreTicketRequest extends FormRequest
 
     public function rules(): array
     {
+        $isServiceRequest = $this->input('ticket_type', Ticket::TYPE_SERVICE_REQUEST) === Ticket::TYPE_SERVICE_REQUEST;
+
         return [
             'title' => ['required', 'string', 'min:5', 'max:255'],
             'ticket_type' => ['required', Rule::in([Ticket::TYPE_INCIDENT, Ticket::TYPE_SERVICE_REQUEST])],
-            'category_id' => ['required', 'exists:categories,id'],
-            'subcategory_id' => [
-                'nullable',
-                Rule::exists('subcategories', 'id')->where('category_id', $this->input('category_id')),
-            ],
+            'category_id' => $isServiceRequest
+                ? ['required', 'exists:categories,id']
+                : ['nullable', 'exists:categories,id'],
+            'subcategory_id' => $isServiceRequest
+                ? [
+                    'nullable',
+                    Rule::exists('subcategories', 'id')->where('category_id', $this->input('category_id')),
+                ]
+                : ['nullable', 'exists:subcategories,id'],
             'department_id' => [
                 Rule::requiredIf(fn (): bool => $this->user()?->department_id === null),
                 'nullable',
@@ -36,7 +42,9 @@ class StoreTicketRequest extends FormRequest
                 Ticket::PRIORITY_CRITICAL,
             ])],
             'description' => ['required', 'string', 'min:15', 'max:5000'],
-            'attachments' => ['required', 'array', 'min:1', 'max:5'],
+            'attachments' => $isServiceRequest
+                ? ['required', 'array', 'min:1', 'max:5']
+                : ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx,xls,xlsx'],
         ];
     }
@@ -44,15 +52,15 @@ class StoreTicketRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'title.required' => 'Judul laporan wajib diisi.',
-            'title.min' => 'Judul laporan minimal 5 karakter.',
-            'ticket_type.required' => 'Jenis tiket wajib dipilih.',
+            'title.required' => 'Judul pengajuan atau pertanyaan wajib diisi.',
+            'title.min' => 'Judul pengajuan atau pertanyaan minimal 5 karakter.',
+            'ticket_type.required' => 'Jenis pengajuan wajib dipilih.',
             'category_id.required' => 'Kategori layanan wajib dipilih.',
             'subcategory_id.exists' => 'Subkategori tidak sesuai dengan kategori yang dipilih.',
             'department_id.required' => 'Unit kerja wajib dipilih.',
             'urgency.required' => 'Tingkat urgensi wajib dipilih.',
-            'description.required' => 'Deskripsi permasalahan wajib diisi.',
-            'description.min' => 'Jelaskan permasalahan minimal 15 karakter agar tim dapat memverifikasi.',
+            'description.required' => 'Penjelasan detail atau pertanyaan wajib diisi.',
+            'description.min' => 'Tuliskan penjelasan atau pertanyaan minimal 15 karakter agar tim dapat menindaklanjuti.',
             'attachments.required' => 'Dokumen pendukung wajib diunggah (minimal 1 file).',
             'attachments.min' => 'Dokumen pendukung wajib diunggah (minimal 1 file).',
             'attachments.max' => 'Maksimal 5 file lampiran dalam satu pengajuan.',

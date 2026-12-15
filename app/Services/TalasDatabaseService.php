@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Department;
 use App\Models\Role;
+use App\Models\Technician;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,36 @@ class TalasDatabaseService
 
     /** @var array<int, string> */
     private const SYNCABLE_INSTANSI_TYPES = ['SKPD', 'KECAMATAN', 'DESA', 'PEMKAB', 'KELURAHAN', 'LAINNYA'];
+
+    /** @var array<string, array{type: string, field: string, placeholder: string}> */
+    private const PORTAL_ROLE_CONFIG = [
+        'skpd' => ['type' => 'SKPD', 'field' => 'talas_name1', 'placeholder' => '--- PILIH SKPD ---'],
+        'kec' => ['type' => 'KECAMATAN', 'field' => 'talas_name2', 'placeholder' => '--- PILIH KECAMATAN ---'],
+        'desa' => ['type' => 'DESA', 'field' => 'talas_name3', 'placeholder' => '--- PILIH DESA ---'],
+        'admin' => ['type' => 'ADMIN', 'field' => 'talas_name4', 'placeholder' => '--- PILIH ---'],
+    ];
+
+    /** @var array<string, array{label: string, role_slug: string, specialty: string, email: string}> */
+    private const PRIMARY_ADMIN_UNITS = [
+        'ADMIN-APTIKA' => [
+            'label' => 'APLIKASI INFORMATIKA',
+            'role_slug' => Role::SUPERVISOR,
+            'specialty' => 'Aplikasi Informatika',
+            'email' => 'admin-aptika@diskominfo.bogorkab.go.id',
+        ],
+        'ADMIN-INFRA' => [
+            'label' => 'INFRASTRUKTUR TEKNOLOGI',
+            'role_slug' => Role::PETUGAS,
+            'specialty' => 'Infrastruktur & Jaringan',
+            'email' => 'admin-infra@diskominfo.bogorkab.go.id',
+        ],
+        'ADMIN-SANDI' => [
+            'label' => 'PERSANDIAN',
+            'role_slug' => Role::PETUGAS,
+            'specialty' => 'Keamanan Informasi & Persandian',
+            'email' => 'admin-sandi@diskominfo.bogorkab.go.id',
+        ],
+    ];
 
     /** @var array<string, int> */
     private const WEBSITE_TYPE_ORDER = [
@@ -94,6 +125,286 @@ class TalasDatabaseService
             'directory' => $directory,
             'from_database' => $usedDatabase,
         ];
+    }
+
+    /**
+     * Muat opsi dropdown portal login langsung dari tabel app_md_instansi (flag_del = 0),
+     * atau fallback ke konfigurasi statis bila tabel legacy tidak tersedia.
+     *
+     * @param  array<string, array{field?: string, placeholder?: string, options?: array<int, array{value: string, label: string}>}>  $fallbackConfig
+     * @return array<string, array{field: string, placeholder: string, options: array<int, array{value: string, label: string}>}>
+     */
+    public function getPortalLoginOptions(array $fallbackConfig = []): array
+    {
+        if (
+            ! $this->hasLegacyTable('app_md_instansi')
+            || ! Schema::hasColumns('app_md_instansi', ['id_instansi', 'name_instansi', 'type_instansi', 'flag_del'])
+        ) {
+            return $fallbackConfig;
+        }
+
+        $rows = DB::table('app_md_instansi')
+            ->where('flag_del', 0)
+            ->whereIn('type_instansi', ['SKPD', 'KECAMATAN', 'DESA', 'ADMIN'])
+            ->orderBy('name_instansi')
+            ->get(['id_instansi', 'name_instansi', 'type_instansi']);
+
+        if ($rows->isEmpty()) {
+            return $fallbackConfig;
+        }
+
+        $grouped = [
+            'SKPD' => [],
+            'KECAMATAN' => [],
+            'DESA' => [],
+            'ADMIN' => [],
+        ];
+
+        foreach ($rows as $row) {
+            $type = strtoupper(trim((string) $row->type_instansi));
+            $name = trim((string) $row->name_instansi);
+            if ($name === '') {
+                continue;
+            }
+
+            if ($type === 'ADMIN') {
+                if (isset(self::PRIMARY_ADMIN_UNITS[$name])) {
+                    $grouped['ADMIN'][$name] = [
+                        'value' => $name,
+                        'label' => self::PRIMARY_ADMIN_UNITS[$name]['label'],
+                    ];
+                }
+
+                continue;
+            }
+
+            if (isset($grouped[$type])) {
+                $grouped[$type][] = [
+                    'value' => $name,
+                    'label' => $name,
+                ];
+            }
+        }
+
+        $orderedAdminOptions = [];
+        foreach (array_keys(self::PRIMARY_ADMIN_UNITS) as $adminCode) {
+            if (isset($grouped['ADMIN'][$adminCode])) {
+                $orderedAdminOptions[] = $grouped['ADMIN'][$adminCode];
+            }
+        }
+        $grouped['ADMIN'] = $orderedAdminOptions;
+
+        $result = [];
+        foreach (self::PORTAL_ROLE_CONFIG as $roleKey => $meta) {
+            $fallbackRole = $fallbackConfig[$roleKey] ?? [];
+            $dbOptions = $grouped[$meta['type']] ?? [];
+            $result[$roleKey] = [
+                'field' => (string) ($fallbackRole['field'] ?? $meta['field']),
+                'placeholder' => (string) ($fallbackRole['placeholder'] ?? $meta['placeholder']),
+                'options' => $dbOptions !== [] ? $dbOptions : ($fallbackRole['options'] ?? []),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Verifikasi kredensial portal login langsung terhadap app_md_instansi.str_pswd_hsh
+     * dan memetakan/auto-provision akun sesi ke tabel users & departments Laravel.
+     *
+     * @return array{use_legacy: bool, user: ?User}
+     */
+    public function authenticatePortalInstansi(string $role, string $instansiValue, string $password): array
+    {
+        if (
+            ! $this->hasLegacyTable('app_md_instansi')
+            || ! Schema::hasColumns('app_md_instansi', ['id_instansi', 'name_instansi', 'type_instansi', 'str_pswd_hsh', 'flag_del'])
+        ) {
+            return ['use_legacy' => false, 'user' => null];
+        }
+
+        $roleMeta = self::PORTAL_ROLE_CONFIG[$role] ?? null;
+        if ($roleMeta === null) {
+            return ['use_legacy' => true, 'user' => null];
+        }
+
+        if ($role === 'admin' && ! isset(self::PRIMARY_ADMIN_UNITS[$instansiValue])) {
+            return ['use_legacy' => true, 'user' => null];
+        }
+
+        $legacyRow = DB::table('app_md_instansi')
+            ->where('flag_del', 0)
+            ->where('type_instansi', $roleMeta['type'])
+            ->where('name_instansi', $instansiValue)
+            ->first([
+                'id_instansi',
+                'name_instansi',
+                'comt_instansi',
+                'type_instansi',
+                'str_pswd_hsh',
+                'opd_web',
+                'opd_oprnama',
+                'opd_oprtelp',
+                'opd_oprjab',
+            ]);
+
+        if ($legacyRow === null) {
+            return ['use_legacy' => true, 'user' => null];
+        }
+
+        $storedHash = trim((string) ($legacyRow->str_pswd_hsh ?? ''));
+        if ($storedHash === '' || ! Hash::check($password, $storedHash)) {
+            return ['use_legacy' => true, 'user' => null];
+        }
+
+        $user = $this->resolveOrProvisionPortalUser($role, $legacyRow, $password, $storedHash);
+
+        return ['use_legacy' => true, 'user' => $user];
+    }
+
+    private function resolveOrProvisionPortalUser(string $role, object $legacyRow, string $plainPassword, string $storedHash): User
+    {
+        $shortName = trim((string) $legacyRow->name_instansi);
+        $type = strtoupper(trim((string) $legacyRow->type_instansi));
+
+        if ($role === 'admin') {
+            $adminMeta = self::PRIMARY_ADMIN_UNITS[$shortName];
+            $adminRole = Role::query()->firstOrCreate(
+                ['slug' => $adminMeta['role_slug']],
+                [
+                    'name' => $adminMeta['role_slug'] === Role::SUPERVISOR ? 'Supervisor Diskominfo' : 'Admin Bidang Diskominfo',
+                    'description' => 'Pengelola bidang resmi Diskominfo Kabupaten Bogor.',
+                ]
+            );
+            $adminDept = Department::query()->firstOrCreate(
+                ['code' => 'ADMIN-DISKOMINFO'],
+                ['name' => 'DISKOMINFO KABUPATEN BOGOR', 'location' => 'Jl. Tegar Beriman, Cibinong', 'is_active' => true]
+            );
+
+            $user = User::query()
+                ->with(['role', 'department'])
+                ->where(function ($query) use ($adminMeta): void {
+                    $query->where('email', $adminMeta['email'])
+                        ->orWhere('name', $adminMeta['label']);
+                })
+                ->first();
+
+            if ($user === null) {
+                $user = User::query()->create([
+                    'role_id' => $adminRole->id,
+                    'department_id' => $adminDept->id,
+                    'nip' => '199'.str_pad((string) $legacyRow->id_instansi, 15, '0', STR_PAD_LEFT),
+                    'name' => $adminMeta['label'],
+                    'email' => $adminMeta['email'],
+                    'phone' => '0218758605',
+                    'position' => 'Pengelola '.$adminMeta['label'],
+                    'account_status' => User::STATUS_ACTIVE,
+                    'verified_at' => now(),
+                    'password' => $storedHash,
+                ]);
+                $user->load(['role', 'department']);
+            } elseif (! Hash::check($plainPassword, (string) $user->password)) {
+                DB::table('users')->where('id', $user->id)->update([
+                    'password' => $storedHash,
+                    'updated_at' => now(),
+                ]);
+                $user->refresh();
+            }
+
+            Technician::query()->firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'specialty' => $adminMeta['specialty'],
+                    'skill_notes' => 'Bidang pengelola resmi '.$adminMeta['label'].' Diskominfo Kab. Bogor',
+                    'max_concurrent_tickets' => 25,
+                    'is_available' => true,
+                ]
+            );
+
+            return $user;
+        }
+
+        $pegawaiRole = Role::query()->firstOrCreate(
+            ['slug' => Role::PEGAWAI],
+            [
+                'name' => 'Operator Instansi',
+                'description' => 'Operator SKPD, Kecamatan, dan Desa pemohon layanan TALAS BOGOR.',
+            ]
+        );
+
+        $instansiId = (int) $legacyRow->id_instansi;
+        $hasExtendedColumns = Schema::hasColumns('departments', ['legacy_instansi_id', 'instansi_type', 'full_name', 'domain']);
+
+        $department = $hasExtendedColumns
+            ? Department::query()->where('legacy_instansi_id', $instansiId)->first()
+            : null;
+        if ($department === null) {
+            $department = Department::query()->whereRaw('UPPER(name) = ?', [mb_strtoupper($shortName)])->first();
+        }
+
+        if ($department === null) {
+            $usedCodes = Department::query()->pluck('code')->flip()->map(fn () => true)->all();
+            $code = $this->generateUniqueDepartmentCode($type, $instansiId, $usedCodes);
+            $fullName = $this->nullableCleanString($legacyRow->comt_instansi ?? null);
+            $domain = $this->normalizeDomain((string) ($legacyRow->opd_web ?? ''));
+            $attrs = [
+                'code' => $code,
+                'name' => mb_substr($shortName, 0, 180),
+                'location' => mb_substr($this->resolveDepartmentLocation($type, $shortName, $domain, $fullName), 0, 150),
+                'is_active' => true,
+            ];
+            if ($hasExtendedColumns) {
+                $attrs['legacy_instansi_id'] = $instansiId;
+                $attrs['instansi_type'] = $type;
+                $attrs['full_name'] = $fullName !== null ? mb_substr($fullName, 0, 255) : null;
+                $attrs['domain'] = $domain !== '' ? mb_substr($domain, 0, 150) : null;
+            }
+            $department = Department::query()->create($attrs);
+        } elseif ($hasExtendedColumns && $department->legacy_instansi_id === null) {
+            $department->update(['legacy_instansi_id' => $instansiId, 'instansi_type' => $type]);
+        }
+
+        $canonicalEmail = $this->buildCanonicalEmail($type, $shortName);
+        $user = User::query()
+            ->with(['role', 'department'])
+            ->where(function ($query) use ($department, $shortName, $canonicalEmail): void {
+                $query->where('email', $canonicalEmail)
+                    ->orWhere(function ($sub) use ($department, $shortName): void {
+                        $sub->where('department_id', $department->id)
+                            ->whereRaw('UPPER(name) = ?', [mb_strtoupper($shortName)]);
+                    })
+                    ->orWhere('name', $shortName);
+            })
+            ->first();
+
+        if ($user === null) {
+            $usedNips = User::query()->whereNotNull('nip')->pluck('nip')->flip()->map(fn () => true)->all();
+            $usedEmails = User::query()->pluck('email')->mapWithKeys(fn ($e) => [mb_strtolower((string) $e) => true])->all();
+            $phone = $this->cleanPhone((string) ($legacyRow->opd_oprtelp ?? '')) ?? '0218758605';
+            $position = $this->buildOperatorPosition($type, (string) ($legacyRow->opd_oprnama ?? ''), (string) ($legacyRow->opd_oprjab ?? ''));
+
+            $user = User::query()->create([
+                'role_id' => $pegawaiRole->id,
+                'department_id' => $department->id,
+                'nip' => $this->generateUniqueSyncedNip($instansiId, $usedNips),
+                'name' => mb_substr($shortName, 0, 255),
+                'email' => $this->ensureUniqueEmail($canonicalEmail, $instansiId, $usedEmails),
+                'phone' => $phone,
+                'position' => $position,
+                'account_status' => User::STATUS_ACTIVE,
+                'verified_at' => now(),
+                'password' => $storedHash,
+            ]);
+            $user->load(['role', 'department']);
+        } elseif (! Hash::check($plainPassword, (string) $user->password)) {
+            DB::table('users')->where('id', $user->id)->update([
+                'password' => $storedHash,
+                'updated_at' => now(),
+            ]);
+            $user->refresh();
+        }
+
+        return $user;
     }
 
     /**

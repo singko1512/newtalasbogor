@@ -123,9 +123,7 @@
                         class="talas-transition inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#d6ded7] bg-white px-4 text-xs font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b]">
                     Tutup
                 </button>
-                <a href="{{ $meta['login_url'] }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
+                <a href="{{ route('login') }}"
                    class="talas-transition inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-[#1b4332] px-4 text-xs font-semibold text-white hover:bg-[#143325] sm:flex-none sm:w-auto">
                     Ajukan via Login Portal
                 </a>

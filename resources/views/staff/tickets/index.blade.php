@@ -111,7 +111,7 @@
                                     <span class="mt-0.5 inline-block rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#143325]">{{ $ticket->location_detail }}</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3.5 text-slate-700">{{ $ticket->category?->name }}</td>
+                            <td class="px-4 py-3.5 text-slate-700">{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</td>
                             <td class="px-4 py-3.5 whitespace-nowrap"><x-badge-priority :ticket="$ticket" /></td>
                             <td class="px-4 py-3.5 whitespace-nowrap tabular-nums text-[#3f5249]">{{ $ticket->created_at?->translatedFormat('d M Y, H:i') }}</td>
                             <td class="px-4 py-3.5">

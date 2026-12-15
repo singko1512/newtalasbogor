@@ -882,7 +882,9 @@ class AdminDatabaseService
      *         with_nip_count: int
      *     },
      *     instansi_options: array<int, array{id: int, name: string}>,
-     *     golongan_options: array<int, array{id: int, label: string}>
+     *     golongan_options: array<int, array{id: int, label: string}>,
+     *     form_instansi_options: array<int, array{id: int, name: string, type: string}>,
+     *     form_golongan_options: array<int, array{id: int, label: string}>
      * }
      */
     public function queryEmails(array $filters = []): array
@@ -901,16 +903,21 @@ class AdminDatabaseService
                 ],
                 'instansi_options' => [],
                 'golongan_options' => [],
+                'domain_options' => [],
+                'form_instansi_options' => [],
+                'form_golongan_options' => [],
             ];
         }
 
         $hasInstansi = $this->hasTable('app_md_instansi');
         $hasGolongan = $this->hasTable('app_md_golongan');
 
-        $summaryRows = DB::table('app_md_maildata')
-            ->select(['id_instansi', 'data_mail', 'data_nip'])
-            ->where('flag_del', 0)
-            ->get();
+        $summaryQuery = DB::table('app_md_maildata as m')->where('m.flag_del', 0);
+        if ($hasInstansi) {
+            $summaryQuery->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi');
+        }
+        $this->applyEmailFilters($summaryQuery, $filters, $hasInstansi);
+        $summaryRows = $summaryQuery->get(['m.id_instansi', 'm.data_mail', 'm.data_nip']);
 
         $total = $summaryRows->count();
         $bogorkabCount = 0;
@@ -954,37 +961,7 @@ class AdminDatabaseService
             $hasGolongan ? 'g.name_golongan' : DB::raw('NULL as name_golongan'),
         ]);
 
-        $search = trim((string) ($filters['search'] ?? ''));
-        if ($search !== '') {
-            $term = '%'.$search.'%';
-            $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
-                $sub->where('m.data_name', 'like', $term)
-                    ->orWhere('m.data_mail', 'like', $term)
-                    ->orWhere('m.data_nip', 'like', $term)
-                    ->orWhere('m.data_jab', 'like', $term)
-                    ->orWhere('m.data_phone', 'like', $term);
-                if ($hasInstansi) {
-                    $sub->orWhere('i.name_instansi', 'like', $term);
-                }
-            });
-        }
-
-        $instansiId = (int) ($filters['instansi_id'] ?? 0);
-        if ($instansiId > 0) {
-            $query->where('m.id_instansi', $instansiId);
-        }
-
-        $golonganId = (int) ($filters['golongan_id'] ?? 0);
-        if ($golonganId > 0) {
-            $query->where('m.id_golongan', $golonganId);
-        }
-
-        $domainFilter = trim((string) ($filters['domain'] ?? ''));
-        if ($domainFilter === 'bogorkab') {
-            $query->where('m.data_mail', 'like', '%@bogorkab.go.id');
-        } elseif ($domainFilter === 'lainnya') {
-            $query->where('m.data_mail', 'not like', '%@bogorkab.go.id');
-        }
+        $this->applyEmailFilters($query, $filters, $hasInstansi);
 
         $paginator = $query
             ->orderByDesc('m.tgl_data')
@@ -1002,6 +979,8 @@ class AdminDatabaseService
 
             return [
                 'id' => (int) $row->id_maildata,
+                'id_instansi' => (int) $row->id_instansi,
+                'id_golongan' => (int) $row->id_golongan,
                 'name' => $this->cleanText($row->data_name, '-'),
                 'nip' => $this->cleanText($row->data_nip, '-'),
                 'masked_nik' => $this->maskNik($row->data_nik),
@@ -1016,12 +995,20 @@ class AdminDatabaseService
             ];
         });
 
+        $selectedInstansiId = (int) ($filters['instansi_id'] ?? 0);
+        $selectedGolonganId = (int) ($filters['golongan_id'] ?? 0);
+        $selectedDomain = trim((string) ($filters['domain'] ?? ''));
+
         $instansiOptions = [];
+        $formInstansiOptions = [];
         if ($hasInstansi) {
-            $instansiOptions = DB::table('app_md_maildata as m')
+            $instansiQuery = DB::table('app_md_maildata as m')
                 ->join('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi')
                 ->where('m.flag_del', 0)
-                ->where('i.flag_del', 0)
+                ->where('i.flag_del', 0);
+            $this->applyEmailFilters($instansiQuery, $filters, true, ['instansi_id']);
+
+            $instansiOptions = $instansiQuery
                 ->select(['i.id_instansi', 'i.name_instansi'])
                 ->distinct()
                 ->orderBy('i.name_instansi')
@@ -1031,20 +1018,114 @@ class AdminDatabaseService
                     'name' => trim((string) $row->name_instansi),
                 ])
                 ->all();
+
+            if ($selectedInstansiId > 0 && ! collect($instansiOptions)->contains('id', $selectedInstansiId)) {
+                $selectedInstRow = DB::table('app_md_instansi')
+                    ->where('id_instansi', $selectedInstansiId)
+                    ->where('flag_del', 0)
+                    ->first(['id_instansi', 'name_instansi']);
+                if ($selectedInstRow) {
+                    $instansiOptions[] = [
+                        'id' => (int) $selectedInstRow->id_instansi,
+                        'name' => trim((string) $selectedInstRow->name_instansi),
+                    ];
+                }
+            }
+
+            $formInstansiOptions = DB::table('app_md_instansi')
+                ->where('flag_del', 0)
+                ->orderBy('name_instansi')
+                ->get(['id_instansi', 'name_instansi', 'type_instansi'])
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_instansi,
+                    'name' => trim((string) $row->name_instansi),
+                    'type' => strtoupper(trim((string) ($row->type_instansi ?? ''))),
+                ])
+                ->all();
         }
 
         $golonganOptions = [];
+        $formGolonganOptions = [];
         if ($hasGolongan) {
-            $golonganOptions = DB::table('app_md_golongan')
-                ->where('flag_del', 0)
-                ->where('code_golongan', '!=', '-')
-                ->orderBy('id_golongan')
-                ->get(['id_golongan', 'code_golongan', 'name_golongan'])
-                ->map(fn (stdClass $row): array => [
-                    'id' => (int) $row->id_golongan,
-                    'label' => trim((string) $row->code_golongan).' - '.trim((string) $row->name_golongan),
+            $filteredGolQuery = DB::table('app_md_maildata as m')
+                ->join('app_md_golongan as g', 'g.id_golongan', '=', 'm.id_golongan')
+                ->where('m.flag_del', 0)
+                ->where('g.flag_del', 0)
+                ->where('g.code_golongan', '!=', '-')
+                ->where('g.code_golongan', '!=', '');
+            if ($hasInstansi) {
+                $filteredGolQuery->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi');
+            }
+            $this->applyEmailFilters($filteredGolQuery, $filters, $hasInstansi, ['golongan_id']);
+
+            $golonganOptions = $filteredGolQuery
+                ->select(['g.id_golongan', 'g.code_golongan', 'g.name_golongan'])
+                ->distinct()
+                ->orderBy('g.id_golongan')
+                ->get()
+                ->map(fn (stdClass $golRow): array => [
+                    'id' => (int) $golRow->id_golongan,
+                    'label' => trim((string) $golRow->code_golongan).' - '.trim((string) $golRow->name_golongan),
                 ])
                 ->all();
+
+            if ($selectedGolonganId > 0 && ! collect($golonganOptions)->contains('id', $selectedGolonganId)) {
+                $selectedGolRow = DB::table('app_md_golongan')
+                    ->where('id_golongan', $selectedGolonganId)
+                    ->where('flag_del', 0)
+                    ->first(['id_golongan', 'code_golongan', 'name_golongan']);
+                if ($selectedGolRow && trim((string) $selectedGolRow->code_golongan) !== '-' && trim((string) $selectedGolRow->code_golongan) !== '') {
+                    $golonganOptions[] = [
+                        'id' => (int) $selectedGolRow->id_golongan,
+                        'label' => trim((string) $selectedGolRow->code_golongan).' - '.trim((string) $selectedGolRow->name_golongan),
+                    ];
+                }
+            }
+
+            $allGolongan = DB::table('app_md_golongan')
+                ->where('flag_del', 0)
+                ->orderBy('id_golongan')
+                ->get(['id_golongan', 'code_golongan', 'name_golongan']);
+
+            foreach ($allGolongan as $golRow) {
+                $code = trim((string) $golRow->code_golongan);
+                $name = trim((string) $golRow->name_golongan);
+                $label = ($code === '-' || $code === '')
+                    ? '- (Non-Golongan / Lainnya)'
+                    : "{$code} - {$name}";
+
+                $formGolonganOptions[] = [
+                    'id' => (int) $golRow->id_golongan,
+                    'label' => $label,
+                ];
+            }
+        }
+
+        $domainQuery = DB::table('app_md_maildata as m')->where('m.flag_del', 0);
+        if ($hasInstansi) {
+            $domainQuery->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi');
+        }
+        $this->applyEmailFilters($domainQuery, $filters, $hasInstansi, ['domain']);
+
+        $hasBogorkabDomain = false;
+        $hasLainnyaDomain = false;
+        foreach ($domainQuery->pluck('m.data_mail') as $mailItem) {
+            if (str_contains(strtolower(trim((string) $mailItem)), '@bogorkab.go.id')) {
+                $hasBogorkabDomain = true;
+            } else {
+                $hasLainnyaDomain = true;
+            }
+            if ($hasBogorkabDomain && $hasLainnyaDomain) {
+                break;
+            }
+        }
+
+        $domainOptions = [];
+        if ($hasBogorkabDomain || $selectedDomain === 'bogorkab') {
+            $domainOptions[] = ['value' => 'bogorkab', 'label' => '@bogorkab.go.id'];
+        }
+        if ($hasLainnyaDomain || $selectedDomain === 'lainnya') {
+            $domainOptions[] = ['value' => 'lainnya', 'label' => 'Domain Lainnya'];
         }
 
         return [
@@ -1058,7 +1139,228 @@ class AdminDatabaseService
             ],
             'instansi_options' => $instansiOptions,
             'golongan_options' => $golonganOptions,
+            'domain_options' => $domainOptions,
+            'form_instansi_options' => $formInstansiOptions,
+            'form_golongan_options' => $formGolonganOptions,
         ];
+    }
+
+    /**
+     * Terapkan filter Pencarian, Instansi, Golongan, dan Domain pada query app_md_maildata.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  array<int, string>  $exclude
+     */
+    private function applyEmailFilters(Builder $query, array $filters, bool $hasInstansi, array $exclude = []): void
+    {
+        if (! in_array('search', $exclude, true)) {
+            $search = trim((string) ($filters['search'] ?? ''));
+            if ($search !== '') {
+                $term = '%'.$search.'%';
+                $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
+                    $sub->where('m.data_name', 'like', $term)
+                        ->orWhere('m.data_mail', 'like', $term)
+                        ->orWhere('m.data_nip', 'like', $term)
+                        ->orWhere('m.data_jab', 'like', $term)
+                        ->orWhere('m.data_phone', 'like', $term);
+                    if ($hasInstansi) {
+                        $sub->orWhere('i.name_instansi', 'like', $term);
+                    }
+                });
+            }
+        }
+
+        if (! in_array('instansi_id', $exclude, true)) {
+            $instansiId = (int) ($filters['instansi_id'] ?? 0);
+            if ($instansiId > 0) {
+                $query->where('m.id_instansi', $instansiId);
+            }
+        }
+
+        if (! in_array('golongan_id', $exclude, true)) {
+            $golonganId = (int) ($filters['golongan_id'] ?? 0);
+            if ($golonganId > 0) {
+                $query->where('m.id_golongan', $golonganId);
+            }
+        }
+
+        if (! in_array('domain', $exclude, true)) {
+            $domainFilter = trim((string) ($filters['domain'] ?? ''));
+            if ($domainFilter === 'bogorkab') {
+                $query->where('m.data_mail', 'like', '%@bogorkab.go.id');
+            } elseif ($domainFilter === 'lainnya') {
+                $query->where('m.data_mail', 'not like', '%@bogorkab.go.id');
+            }
+        }
+    }
+
+    /**
+     * Ambil satu data email aktif untuk mode edit pada Data Email Bogorkab.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findEmailForEdit(int $id): ?array
+    {
+        if (! $this->hasTable('app_md_maildata') || $id <= 0) {
+            return null;
+        }
+
+        $row = DB::table('app_md_maildata')
+            ->where('id_maildata', $id)
+            ->where('flag_del', 0)
+            ->first([
+                'id_maildata',
+                'id_instansi',
+                'data_name',
+                'data_nip',
+                'data_nik',
+                'id_golongan',
+                'data_jab',
+                'data_mail',
+                'data_phone',
+                'comt_maildata',
+            ]);
+
+        if (! $row) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $row->id_maildata,
+            'id_instansi' => (int) $row->id_instansi,
+            'data_name' => $this->editableValue($row->data_name),
+            'data_mail' => $this->editableValue($row->data_mail),
+            'data_nip' => $this->editableValue($row->data_nip),
+            'data_nik' => $this->editableValue($row->data_nik),
+            'id_golongan' => (int) $row->id_golongan,
+            'data_jab' => $this->editableValue($row->data_jab),
+            'data_phone' => $this->editableValue($row->data_phone),
+            'comt_maildata' => $this->editableValue($row->comt_maildata),
+        ];
+    }
+
+    /**
+     * Tambah data email baru pada tabel app_md_maildata.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createEmail(array $data, int|string|null $userId = null): int
+    {
+        return DB::transaction(function () use ($data, $userId): int {
+            $nextId = ((int) DB::table('app_md_maildata')->max('id_maildata')) + 1;
+            $payload = $this->buildEmailPersistencePayload($data, $userId);
+            $payload['id_maildata'] = $nextId;
+            $payload['flag_del'] = 0;
+
+            DB::table('app_md_maildata')->insert($payload);
+
+            return $nextId;
+        });
+    }
+
+    /**
+     * Perbarui data email aktif pada tabel app_md_maildata.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateEmail(int $id, array $data, int|string|null $userId = null): bool
+    {
+        $exists = DB::table('app_md_maildata')
+            ->where('id_maildata', $id)
+            ->where('flag_del', 0)
+            ->exists();
+
+        if (! $exists) {
+            return false;
+        }
+
+        DB::table('app_md_maildata')
+            ->where('id_maildata', $id)
+            ->where('flag_del', 0)
+            ->update($this->buildEmailPersistencePayload($data, $userId));
+
+        return true;
+    }
+
+    /**
+     * Hapus (soft-delete flag_del=1) data email pada tabel app_md_maildata.
+     */
+    public function deleteEmail(int $id, int|string|null $userId = null): bool
+    {
+        $exists = DB::table('app_md_maildata')
+            ->where('id_maildata', $id)
+            ->where('flag_del', 0)
+            ->exists();
+
+        if (! $exists) {
+            return false;
+        }
+
+        DB::table('app_md_maildata')
+            ->where('id_maildata', $id)
+            ->where('flag_del', 0)
+            ->update([
+                'flag_del' => 1,
+                'id_user' => (string) ($userId ?? 1),
+            ]);
+
+        return true;
+    }
+
+    /**
+     * Susun payload persistence aman (semua kolom NOT NULL di app_md_maildata terisi valid).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function buildEmailPersistencePayload(array $data, int|string|null $userId): array
+    {
+        $golonganId = (int) ($data['id_golongan'] ?? 0);
+        if ($golonganId <= 0) {
+            $golonganId = $this->resolveDefaultGolonganId();
+        }
+
+        return [
+            'id_instansi' => (int) ($data['id_instansi'] ?? 0),
+            'data_name' => $this->normalizeNotNullField($data['data_name'] ?? null),
+            'data_nip' => $this->normalizeNotNullField($data['data_nip'] ?? null),
+            'data_nik' => $this->normalizeNotNullField($data['data_nik'] ?? null),
+            'id_golongan' => $golonganId,
+            'data_jab' => $this->normalizeNotNullField($data['data_jab'] ?? null),
+            'data_mail' => strtolower($this->normalizeNotNullField($data['data_mail'] ?? null)),
+            'data_phone' => $this->normalizeNotNullField($data['data_phone'] ?? null),
+            'comt_maildata' => $this->normalizeNotNullField($data['comt_maildata'] ?? null),
+            'id_user' => (string) ($userId ?? 1),
+            'tgl_data' => now()->format('Y-m-d H:i:s'),
+        ];
+    }
+
+    private function resolveDefaultGolonganId(): int
+    {
+        if (! $this->hasTable('app_md_golongan')) {
+            return 0;
+        }
+
+        $fallbackId = DB::table('app_md_golongan')
+            ->where('flag_del', 0)
+            ->where('code_golongan', '-')
+            ->value('id_golongan');
+
+        return $fallbackId !== null ? (int) $fallbackId : 0;
+    }
+
+    private function normalizeNotNullField(mixed $raw): string
+    {
+        $value = trim((string) ($raw ?? ''));
+
+        return $value !== '' ? $value : '-';
+    }
+
+    private function editableValue(mixed $raw): string
+    {
+        $value = trim((string) ($raw ?? ''));
+
+        return ($value === '' || $value === '-') ? '' : $value;
     }
 
     private function hasTable(string $table): bool

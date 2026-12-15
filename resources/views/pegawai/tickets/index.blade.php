@@ -88,7 +88,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-5 py-3.5 text-slate-700">{{ $ticket->category?->name }}</td>
+                            <td class="px-5 py-3.5 text-slate-700">{{ $ticket->category?->name ?? 'Pertanyaan / Konsultasi' }}</td>
                             <td class="px-5 py-3.5 w-36">
                                 <div class="flex items-center gap-2">
                                     <div class="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden ring-1 ring-inset ring-slate-200/70">

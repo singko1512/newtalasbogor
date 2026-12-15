@@ -101,6 +101,9 @@ Route::prefix('staff')
             ->name('websites.category');
 
         Route::get('/emails', [EmailController::class, 'index'])->name('emails.index');
+        Route::post('/emails', [EmailController::class, 'store'])->name('emails.store');
+        Route::put('/emails/{emailId}', [EmailController::class, 'update'])->whereNumber('emailId')->name('emails.update');
+        Route::delete('/emails/{emailId}', [EmailController::class, 'destroy'])->whereNumber('emailId')->name('emails.destroy');
         Route::post('/tickets/{ticket}/verify', [TicketManagementController::class, 'verify'])->name('tickets.verify');
         Route::patch('/tickets/{ticket}/priority', [TicketManagementController::class, 'updatePriority'])->name('tickets.priority');
         Route::patch('/tickets/{ticket}/status', [TicketManagementController::class, 'updateStatus'])->name('tickets.status');
