@@ -1,10 +1,11 @@
 @php
+    $applicationBaseUrl = rtrim(request()->getBaseUrl(), '/');
     $tautanResmi = [
         ['label' => 'Portal Login Operator', 'url' => $meta['login_url']],
         ['label' => 'Login Admin Diskominfo', 'url' => $meta['admin_login_url']],
-        ['label' => 'Dashboard Layanan', 'url' => $meta['dashboard_layanan_url']],
+        ['label' => 'Dashboard Layanan', 'url' => $applicationBaseUrl.route('dashboardlayanan.index', [], false)],
         ['label' => 'Dashboard SKM', 'url' => route('skm.index')],
-        ['label' => 'Buletin Chikiber', 'url' => route('chikiber.index')],
+        ['label' => 'Buletin Chikiber', 'url' => $applicationBaseUrl.route('chikiber.index', [], false)],
     ];
 @endphp
 

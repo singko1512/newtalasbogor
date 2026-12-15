@@ -256,7 +256,15 @@ class LandingPageTest extends TestCase
             $html,
         );
         $this->assertStringContainsString(
-            'href="https://devlop.bogorkab.go.id/talasbogor/public/chikiber"',
+            'href="/talasbogor/public/dashboardlayanan"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/dashboardlayanan?xpage=assesment&amp;cdx=3cc5f84b04af9e19e8eeaeb6b1b8321a"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/chikiber"',
             $html,
         );
     }
@@ -328,10 +336,17 @@ class LandingPageTest extends TestCase
 
         // Scoreweb, Asesmen Layanan, riwayat Desa.id, & tautan folder internal dashboardlayanan/chikiber
         $response->assertSee('Sebaran Server &amp; Layanan', false);
-        $response->assertSee('href="/dashboardlayanan"', false);
+        $response->assertSee('href="'.route('dashboardlayanan.index', [], false).'"', false);
         $response->assertSee('Asesmen Layanan');
-        $response->assertSee('/dashboardlayanan?xpage=assesment&amp;cdx=3cc5f84b04af9e19e8eeaeb6b1b8321a', false);
-        $response->assertSee('href="'.route('chikiber.index').'"', false);
+        $response->assertSee(
+            'href="'.str_replace(
+                '&',
+                '&amp;',
+                route('dashboardlayanan.index', ['xpage' => 'assesment', 'cdx' => md5('assesment')], false),
+            ).'"',
+            false,
+        );
+        $response->assertSee('href="'.route('chikiber.index', [], false).'"', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/dashboardlayanan', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/chikiber', false);
         $response->assertDontSee('Asesmen 57 Layanan');
