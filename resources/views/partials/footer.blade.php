@@ -4,7 +4,7 @@
         ['label' => 'Login Admin Diskominfo', 'url' => $meta['admin_login_url']],
         ['label' => 'Dashboard Layanan', 'url' => $meta['dashboard_layanan_url']],
         ['label' => 'Dashboard SKM', 'url' => route('skm.index')],
-        ['label' => 'Buletin Chikiber', 'url' => $meta['chikiber_url']],
+        ['label' => 'Buletin Chikiber', 'url' => route('chikiber.index')],
     ];
 @endphp
 

@@ -255,6 +255,10 @@ class LandingPageTest extends TestCase
             'href="https://devlop.bogorkab.go.id/talasbogor/public/skm"',
             $html,
         );
+        $this->assertStringContainsString(
+            'href="https://devlop.bogorkab.go.id/talasbogor/public/chikiber"',
+            $html,
+        );
     }
 
     public function test_service_catalog_fails_fast_when_referencing_unknown_sop_code(): void
@@ -327,7 +331,7 @@ class LandingPageTest extends TestCase
         $response->assertSee('href="/dashboardlayanan"', false);
         $response->assertSee('Asesmen Layanan');
         $response->assertSee('/dashboardlayanan?xpage=assesment&amp;cdx=3cc5f84b04af9e19e8eeaeb6b1b8321a', false);
-        $response->assertSee('href="/chikiber"', false);
+        $response->assertSee('href="'.route('chikiber.index').'"', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/dashboardlayanan', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/chikiber', false);
         $response->assertDontSee('Asesmen 57 Layanan');
