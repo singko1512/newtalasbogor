@@ -419,13 +419,26 @@
                                         {{ is_array($regulasi) ? ($regulasi['judul'] ?? '') : $regulasi }}
                                     </p>
                                     @if (is_array($regulasi) && ! empty($regulasi['url']))
-                                        <a href="{{ $regulasi['url'] }}"
-                                           target="_blank"
-                                           rel="noopener noreferrer"
+                                        @php
+                                            $regUrl = (string) $regulasi['url'];
+                                            $regTitle = (string) ($regulasi['dokumen_label'] ?? $regulasi['judul'] ?? 'Dokumen PDF');
+                                            $isPdfReg = str_ends_with(strtolower($regUrl), '.pdf');
+                                        @endphp
+                                        <a href="{{ $regUrl }}"
+                                           @if ($isPdfReg)
+                                               data-open-pdf-modal="{{ $regUrl }}"
+                                               data-pdf-title="{{ $regTitle }}"
+                                               aria-haspopup="dialog"
+                                           @else
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                           @endif
                                            class="-my-1 inline-flex min-h-[44px] items-center gap-1.5 py-1.5 text-xs font-semibold text-[#1b4332] hover:text-[#0b2017] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
                                             <i data-lucide="file-text" class="h-3.5 w-3.5 shrink-0 text-[#784f14]" aria-hidden="true"></i>
                                             <span>Unduh {{ $regulasi['dokumen_label'] ?? 'Dokumen PDF' }}</span>
-                                            <span class="sr-only"> (buka di tab baru)</span>
+                                            @if (! $isPdfReg)
+                                                <span class="sr-only"> (buka di tab baru)</span>
+                                            @endif
                                         </a>
                                     @endif
                                 </li>

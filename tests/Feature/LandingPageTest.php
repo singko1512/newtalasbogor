@@ -310,8 +310,8 @@ class LandingPageTest extends TestCase
         // Regulasi, surat evaluasi, & komponen Smart City resmi
         $response->assertDontSee('Halaman Smart City');
         $response->assertDontSee('Data 13 November 2026');
-        $response->assertSee('https://talas.bogorkab.go.id/talas/upl_doc/perbup_smartcity_2020.pdf', false);
-        $response->assertSee('https://talas.bogorkab.go.id/talas/upl_doc/kepbup_dewan_smartcity_2020.pdf', false);
+        $response->assertSee('data-open-pdf-modal="https://talas.bogorkab.go.id/talas/upl_doc/perbup_smartcity_2020.pdf"', false);
+        $response->assertSee('data-open-pdf-modal="https://talas.bogorkab.go.id/talas/upl_doc/kepbup_dewan_smartcity_2020.pdf"', false);
         $response->assertSee('Baseline 3,96');
         $response->assertSee('B-1003/DJAI/AI.01.04/12/2022');
         $response->assertSee('B-1384/DJAI/AI.01.04/12/2023');
@@ -453,7 +453,7 @@ class LandingPageTest extends TestCase
         preg_match_all('/data-lucide="([a-z0-9-]+)"/i', $html, $matches);
         $usedIcons = array_values(array_unique($matches[1]));
         $this->assertContains('server', $usedIcons);
-        $this->assertContains('shield', $usedIcons);
+        $this->assertContains('lock', $usedIcons);
 
         $appJs = file_get_contents(resource_path('js/app.js'));
         $this->assertIsString($appJs);

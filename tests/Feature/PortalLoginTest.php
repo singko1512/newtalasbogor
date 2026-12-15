@@ -30,6 +30,12 @@ class PortalLoginTest extends TestCase
         $response->assertSee('data-portal-captcha-reload', false);
         $response->assertSee('id="talas-login-options-json"', false);
         $response->assertSee('--- PILIH SKPD ---');
+        $response->assertSee('Pengajuan &amp; pelacakan e-tiket layanan SKPD (10 katalog layanan)', false);
+        $response->assertSee('Pengajuan pendaftaran &amp; perpanjangan domain resmi *.desa.id', false);
+        $response->assertSee('Data Website Instansi (query Kabupaten, Dinas, Kecamatan, Kelurahan, Desa, &amp; Lainnya)', false);
+        $response->assertDontSee('Login Admin Resmi');
+        $response->assertDontSee('Buka Portal Resmi TALAS');
+        $response->assertDontSee('<strong class="font-bold text-[#10231b]">Rujukan:</strong>', false);
 
         $html = $response->getContent();
         $this->assertIsString($html);

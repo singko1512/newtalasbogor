@@ -1831,7 +1831,9 @@ function initModals(closeMobileNav) {
 
     const bindPdfPreviewTrigger = (triggerEl, pdfUrl, pdfTitle) => {
         const cleanUrl = String(pdfUrl || '').trim();
-        if (!/^\/(?!\/).*\.pdf(?:$|\?)/i.test(cleanUrl)) {
+        const isAllowedPdf = /^\/(?!\/).*\.pdf(?:$|\?)/i.test(cleanUrl)
+            || /^https:\/\/talas\.bogorkab\.go\.id\/.*\.pdf(?:$|\?)/i.test(cleanUrl);
+        if (!isAllowedPdf) {
             return;
         }
         triggerEl.removeAttribute('target');

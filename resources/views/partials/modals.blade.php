@@ -267,12 +267,8 @@
                                 @endforeach
                             </ul>
 
-                            <p class="mt-4 border-t border-[#d6ded7] pt-3 text-xs leading-relaxed text-[#3f5249]">
-                                <strong class="font-bold text-[#10231b]">Rujukan:</strong> {{ $role['rujukan'] ?? '' }}
-                            </p>
-
                             @if (! empty($role['alt_login_url']))
-                                <p class="mt-1.5 text-xs">
+                                <p class="mt-3 text-xs">
                                     <a href="{{ $role['alt_login_url'] }}"
                                        target="_blank"
                                        rel="noopener noreferrer"
@@ -472,26 +468,12 @@
             </div>
         </div>
 
-        <div class="grid shrink-0 grid-cols-2 gap-2 border-t border-[#d6ded7] bg-[#f8faf8] px-4 py-3 sm:flex sm:flex-row sm:items-center sm:justify-end sm:px-7 sm:py-3.5">
+        <div class="flex shrink-0 items-center justify-end border-t border-[#d6ded7] bg-[#f8faf8] px-4 py-3 sm:px-7 sm:py-3.5">
             <button type="button"
                     data-close-modal
-                    class="talas-transition inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border border-[#d6ded7] bg-white px-4 text-sm font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b] sm:border-transparent sm:bg-transparent sm:px-5 sm:hover:border-transparent sm:hover:bg-[#edf2ed]">
+                    class="talas-transition inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border border-[#d6ded7] bg-white px-5 text-sm font-semibold text-[#3f5249] hover:border-[#1b4332] hover:text-[#10231b]">
                 Tutup
             </button>
-            <a href="{{ $meta['admin_login_url'] }}"
-               target="_blank"
-               rel="noopener noreferrer"
-               class="talas-transition inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#d6ded7] bg-white px-4 text-sm font-semibold text-[#10231b] hover:border-[#1b4332] hover:bg-[#f6f5f0]">
-                <i data-lucide="shield" class="h-4 w-4 shrink-0 text-[#926018]" aria-hidden="true"></i>
-                <span>Login Admin Resmi</span>
-            </a>
-            <a href="{{ $meta['login_url'] }}"
-               target="_blank"
-               rel="noopener noreferrer"
-               class="talas-transition col-span-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#1b4332]/30 bg-[#edf2ed] px-5 text-sm font-bold text-[#1b4332] hover:border-[#1b4332] hover:bg-[#e1ebe2]">
-                <i data-lucide="globe" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
-                <span>Buka Portal Resmi TALAS</span>
-            </a>
         </div>
     </div>
 </div>
