@@ -74,7 +74,7 @@ class EmailController extends Controller
 
         return redirect()
             ->route('staff.emails.index', $this->extractFilterRedirectParams($request))
-            ->with('success', 'Data email berhasil dihapus dari daftar aktif.');
+            ->with('success', 'Data email berhasil dihapus permanen dari database.');
     }
 
     /**

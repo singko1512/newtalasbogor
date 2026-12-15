@@ -64,9 +64,12 @@
                                 </div>
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                <a href="{{ route('staff.tickets.show', $ticket) }}" class="inline-flex items-center rounded-lg bg-[#1b4332] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#143325]">
-                                    Buka &amp; Tangani
-                                </a>
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    <a href="{{ route('staff.tickets.show', $ticket) }}" class="inline-flex items-center rounded-lg bg-[#1b4332] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#143325]">
+                                        Buka &amp; Tangani
+                                    </a>
+                                    @include('staff.tickets.partials.delete-button', ['ticket' => $ticket, 'redirectTo' => request()->fullUrl()])
+                                </div>
                             </td>
                         </tr>
                     @empty

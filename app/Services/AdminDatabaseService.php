@@ -72,6 +72,103 @@ class AdminDatabaseService
         ],
     ];
 
+    /**
+     * Daftar opsi baku combo Data Aplikasi sesuai kolom app_md_webdata (digabung dinamis dengan DISTINCT DB).
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const APLIKASI_COMBO_DEFAULTS = [
+        'app_smartcity' => [
+            'Smart Governance',
+            'Smart Branding',
+            'Smart Economy',
+            'Smart Living',
+            'Smart Society',
+            'Smart Environment',
+        ],
+        'app_siaspbe' => [
+            '01.01 Aplikasi Layanan Publik',
+            '01.02 Aplikasi Administrasi Pemerintahan',
+            '02.01 Aplikasi Misi Tertentu',
+            '02.02 Aplikasi Fungsi Tertentu',
+        ],
+        'app_laypemdi' => [
+            'LAYANAN INSTANSIONAL',
+            'LAYANAN PRIORITAS',
+            'LAYANAN TEMATIK',
+            'LAINNYA',
+        ],
+        'app_anggaran' => [
+            'APBD',
+            'NON APBD',
+            'NB',
+        ],
+        'app_mode' => [
+            'Website',
+            'Mobile',
+            'Dekstop',
+            'Lainnya',
+        ],
+        'app_host' => [
+            'Server Diskominfo',
+            'Server Dinas',
+            'Hosting Lainnya',
+            'Colocation Luar',
+            'PC/Localhost',
+        ],
+        'app_state' => [
+            'Aktif',
+            'Tidak Aktif',
+            'Tidak Digunakan',
+        ],
+        'app_user' => [
+            'Lingkup Dinas',
+            'Publik/Masyarakat',
+            'Kecamatan/Desa/Kelurahan',
+            'Komunitas',
+            'Lainnya',
+        ],
+        'mod_apptype' => [
+            'Pelayanan Publik',
+            'Administrasi Pemerintahan',
+            'Publikasi/Informasi Digital',
+            'Kepegawaian/Kinerja',
+            'Perencanaan/Keuangan/Penganggaran',
+            'Pengelolaan Barang/Jasa/Aset',
+            'Kearsipan',
+            'Pengaduan/Pengawasan',
+            'Aplikasi Khusus',
+        ],
+        'app_tindaklanjut' => [
+            'RUNNING APPLICATION',
+            'TAKE DOWN DOMAIN',
+            'EVALUATE / HOLD',
+            'SUSPEND DOMAIN',
+        ],
+    ];
+
+    /** @var array<int, string> */
+    public const APLIKASI_FITUR_OPTIONS = [
+        'Login',
+        'Tambah Data',
+        'Edit Data',
+        'Hapus Data',
+        'Cetak',
+        'Download',
+        'Upload',
+        'Validasi',
+        'Approval',
+    ];
+
+    /** @var array<int, string> */
+    public const APLIKASI_INTERFACE_OPTIONS = [
+        'vs Aplikasi Pusat',
+        'vs Aplikasi Provinsi',
+        'vs Aplikasi Dinas Lain',
+        'vs Aplikasi Satu Dinas',
+        'Tidak Ada Interface',
+    ];
+
     /** @var array<string, bool> */
     private array $tableCache = [];
 
@@ -350,7 +447,7 @@ class AdminDatabaseService
     }
 
     /**
-     * Query katalog aplikasi pemerintah dari tabel app_md_webdata dengan filter dan paginasi.
+     * Query katalog aplikasi pemerintah dari tabel app_md_webdata dengan filter kontekstual, paginasi, dan opsi form CRUD.
      *
      * @param  array<string, mixed>  $filters
      * @return array{
@@ -370,7 +467,8 @@ class AdminDatabaseService
      *         laypemdi: array<int, string>,
      *         smartcity: array<int, string>,
      *         instansi: array<int, array{id: int, name: string}>
-     *     }
+     *     },
+     *     form_options: array<string, array<int, mixed>>
      * }
      */
     public function queryAplikasi(array $filters = []): array
@@ -396,15 +494,15 @@ class AdminDatabaseService
                     'smartcity' => [],
                     'instansi' => [],
                 ],
+                'form_options' => $this->emptyAplikasiFormOptions(),
             ];
         }
 
         $hasInstansi = $this->hasTable('app_md_instansi');
 
         $allMeta = DB::table('app_md_webdata')
-            ->select(['app_state', 'app_host', 'app_laypemdi', 'app_smartcity'])
             ->where('flag_del', 0)
-            ->get();
+            ->get(['app_state', 'app_host']);
 
         $summary = [
             'total' => $allMeta->count(),
@@ -414,16 +512,9 @@ class AdminDatabaseService
             'server_diskominfo' => 0,
             'server_dinas' => 0,
         ];
-        $states = [];
-        $hosts = [];
-        $laypemdiList = [];
-        $smartCityList = [];
 
         foreach ($allMeta as $item) {
             $state = trim((string) ($item->app_state ?? ''));
-            if ($state !== '') {
-                $states[$state] = true;
-            }
             if ($state === 'Aktif') {
                 $summary['aktif']++;
             } elseif ($state === 'Tidak Aktif') {
@@ -433,23 +524,10 @@ class AdminDatabaseService
             }
 
             $host = trim((string) ($item->app_host ?? ''));
-            if ($host !== '' && $host !== '-') {
-                $hosts[$host] = true;
-            }
             if ($host === 'Server Diskominfo') {
                 $summary['server_diskominfo']++;
             } elseif ($host === 'Server Dinas') {
                 $summary['server_dinas']++;
-            }
-
-            $laypemdi = trim((string) ($item->app_laypemdi ?? ''));
-            if ($laypemdi !== '' && $laypemdi !== '-') {
-                $laypemdiList[$laypemdi] = true;
-            }
-
-            $smartCity = trim((string) ($item->app_smartcity ?? ''));
-            if ($smartCity !== '' && $smartCity !== '-') {
-                $smartCityList[$smartCity] = true;
             }
         }
 
@@ -486,45 +564,7 @@ class AdminDatabaseService
             $hasInstansi ? 'i.name_instansi' : DB::raw('NULL as name_instansi'),
         ]);
 
-        $search = trim((string) ($filters['search'] ?? ''));
-        if ($search !== '') {
-            $term = '%'.$search.'%';
-            $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
-                $sub->where('w.app_name', 'like', $term)
-                    ->orWhere('w.app_web', 'like', $term)
-                    ->orWhere('w.app_desc', 'like', $term)
-                    ->orWhere('w.app_ip', 'like', $term)
-                    ->orWhere('w.pic_name', 'like', $term);
-                if ($hasInstansi) {
-                    $sub->orWhere('i.name_instansi', 'like', $term);
-                }
-            });
-        }
-
-        $stateFilter = trim((string) ($filters['state'] ?? ''));
-        if ($stateFilter !== '') {
-            $query->where('w.app_state', $stateFilter);
-        }
-
-        $hostFilter = trim((string) ($filters['host'] ?? ''));
-        if ($hostFilter !== '') {
-            $query->where('w.app_host', $hostFilter);
-        }
-
-        $laypemdiFilter = trim((string) ($filters['laypemdi'] ?? ''));
-        if ($laypemdiFilter !== '') {
-            $query->where('w.app_laypemdi', $laypemdiFilter);
-        }
-
-        $smartCityFilter = trim((string) ($filters['smartcity'] ?? ''));
-        if ($smartCityFilter !== '') {
-            $query->where('w.app_smartcity', $smartCityFilter);
-        }
-
-        $instansiId = (int) ($filters['instansi_id'] ?? 0);
-        if ($instansiId > 0) {
-            $query->where('w.id_instansi', $instansiId);
-        }
+        $this->applyAplikasiFilters($query, $filters, $hasInstansi);
 
         $paginator = $query
             ->orderByRaw("CASE WHEN w.app_state = 'Aktif' THEN 1 WHEN w.app_state = 'Tidak Aktif' THEN 2 ELSE 3 END")
@@ -536,9 +576,12 @@ class AdminDatabaseService
             $domain = $this->normalizeDomain($row->app_web);
             $url = $domain !== '' && str_contains($domain, '.') ? 'https://'.$domain : null;
             $state = trim((string) ($row->app_state ?? ''));
+            $fiturList = $this->parseSemicolonTokens($row->mod_crud);
+            $interfaceList = $this->parseSemicolonTokens($row->mod_api);
 
             return [
                 'id' => (int) $row->id_webdata,
+                'id_instansi' => (int) $row->id_instansi,
                 'app_name' => $this->cleanText($row->app_name, '-'),
                 'app_desc' => $this->cleanText($row->app_desc, '-'),
                 'app_year' => (int) ($row->app_year ?? 0),
@@ -554,8 +597,8 @@ class AdminDatabaseService
                 'app_smartcity' => $this->cleanText($row->app_smartcity, '-'),
                 'app_laypemdi' => $this->cleanText($row->app_laypemdi, '-'),
                 'mod_apptype' => $this->cleanText($row->mod_apptype, '-'),
-                'mod_crud' => $this->cleanText($row->mod_crud, '-'),
-                'mod_api' => $this->cleanText($row->mod_api, '-'),
+                'mod_crud' => $fiturList !== [] ? implode(', ', $fiturList) : '-',
+                'mod_api' => $interfaceList !== [] ? implode(', ', $interfaceList) : '-',
                 'pic_name' => $this->cleanText($row->pic_name, '-'),
                 'pic_hp' => $this->cleanText($row->pic_hp, '-'),
                 'app_anggaran' => $this->cleanText($row->app_anggaran, '-'),
@@ -565,12 +608,16 @@ class AdminDatabaseService
             ];
         });
 
+        $selectedInstansiId = (int) ($filters['instansi_id'] ?? 0);
         $instansiOptions = [];
         if ($hasInstansi) {
-            $instansiOptions = DB::table('app_md_webdata as w')
+            $instansiQuery = DB::table('app_md_webdata as w')
                 ->join('app_md_instansi as i', 'i.id_instansi', '=', 'w.id_instansi')
                 ->where('w.flag_del', 0)
-                ->where('i.flag_del', 0)
+                ->where('i.flag_del', 0);
+            $this->applyAplikasiFilters($instansiQuery, $filters, true, ['instansi_id']);
+
+            $instansiOptions = $instansiQuery
                 ->select(['i.id_instansi', 'i.name_instansi'])
                 ->distinct()
                 ->orderBy('i.name_instansi')
@@ -580,29 +627,410 @@ class AdminDatabaseService
                     'name' => trim((string) $row->name_instansi),
                 ])
                 ->all();
-        }
 
-        $stateKeys = array_keys($states);
-        sort($stateKeys);
-        $hostKeys = array_keys($hosts);
-        sort($hostKeys);
-        $laypemdiKeys = array_keys($laypemdiList);
-        sort($laypemdiKeys);
-        $smartCityKeys = array_keys($smartCityList);
-        sort($smartCityKeys);
+            if ($selectedInstansiId > 0 && ! collect($instansiOptions)->contains('id', $selectedInstansiId)) {
+                $selectedInstRow = DB::table('app_md_instansi')
+                    ->where('id_instansi', $selectedInstansiId)
+                    ->where('flag_del', 0)
+                    ->first(['id_instansi', 'name_instansi']);
+                if ($selectedInstRow) {
+                    $instansiOptions[] = [
+                        'id' => (int) $selectedInstRow->id_instansi,
+                        'name' => trim((string) $selectedInstRow->name_instansi),
+                    ];
+                }
+            }
+        }
 
         return [
             'available' => true,
             'rows' => $paginator,
             'summary' => $summary,
             'options' => [
-                'states' => $stateKeys,
-                'hosts' => $hostKeys,
-                'laypemdi' => $laypemdiKeys,
-                'smartcity' => $smartCityKeys,
+                'states' => $this->distinctAplikasiFilterColumn('app_state', $filters, $hasInstansi, 'state'),
+                'hosts' => $this->distinctAplikasiFilterColumn('app_host', $filters, $hasInstansi, 'host'),
+                'laypemdi' => $this->distinctAplikasiFilterColumn('app_laypemdi', $filters, $hasInstansi, 'laypemdi'),
+                'smartcity' => $this->distinctAplikasiFilterColumn('app_smartcity', $filters, $hasInstansi, 'smartcity'),
                 'instansi' => $instansiOptions,
             ],
+            'form_options' => $this->getAplikasiComboOptions(),
         ];
+    }
+
+    /**
+     * Ambil daftar pilihan seluruh combo dan checkbox untuk form CRUD Data Aplikasi dari database.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function getAplikasiComboOptions(): array
+    {
+        if (! $this->hasTable('app_md_webdata')) {
+            return $this->emptyAplikasiFormOptions();
+        }
+
+        $instansiList = [];
+        if ($this->hasTable('app_md_instansi')) {
+            $instansiList = DB::table('app_md_instansi')
+                ->where('flag_del', 0)
+                ->where('type_instansi', '!=', 'ADMIN')
+                ->orderBy('name_instansi')
+                ->get(['id_instansi', 'name_instansi', 'type_instansi'])
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_instansi,
+                    'name' => trim((string) $row->name_instansi),
+                    'type' => strtoupper(trim((string) ($row->type_instansi ?? ''))),
+                ])
+                ->all();
+        }
+
+        $options = [
+            'instansi' => $instansiList,
+        ];
+
+        foreach (self::APLIKASI_COMBO_DEFAULTS as $column => $defaults) {
+            $dbValues = DB::table('app_md_webdata')
+                ->where('flag_del', 0)
+                ->whereNotNull($column)
+                ->distinct()
+                ->pluck($column)
+                ->map(fn (mixed $value): string => trim((string) $value))
+                ->filter(fn (string $value): bool => $value !== '' && $value !== '-')
+                ->all();
+
+            $merged = array_values(array_unique(array_merge($defaults, $dbValues)));
+            $options[$column] = $merged;
+        }
+
+        $extraCrudTokens = [];
+        foreach (DB::table('app_md_webdata')->where('flag_del', 0)->pluck('mod_crud') as $rawCrud) {
+            foreach ($this->parseSemicolonTokens($rawCrud) as $token) {
+                $extraCrudTokens[] = $token;
+            }
+        }
+        $options['mod_crud'] = array_values(array_unique(array_merge(self::APLIKASI_FITUR_OPTIONS, $extraCrudTokens)));
+
+        $extraApiTokens = [];
+        foreach (DB::table('app_md_webdata')->where('flag_del', 0)->pluck('mod_api') as $rawApi) {
+            foreach ($this->parseSemicolonTokens($rawApi) as $token) {
+                $extraApiTokens[] = $token;
+            }
+        }
+        $options['mod_api'] = array_values(array_unique(array_merge(self::APLIKASI_INTERFACE_OPTIONS, $extraApiTokens)));
+
+        return $options;
+    }
+
+    /**
+     * Ambil satu data aplikasi aktif untuk mode edit pada Data Aplikasi.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findAplikasiForEdit(int $id): ?array
+    {
+        if (! $this->hasTable('app_md_webdata') || $id <= 0) {
+            return null;
+        }
+
+        $row = DB::table('app_md_webdata')
+            ->where('id_webdata', $id)
+            ->where('flag_del', 0)
+            ->first([
+                'id_webdata',
+                'id_instansi',
+                'app_name',
+                'app_desc',
+                'app_year',
+                'app_dev',
+                'app_mode',
+                'app_web',
+                'app_smartcity',
+                'app_host',
+                'app_ip',
+                'app_state',
+                'app_user',
+                'mod_apptype',
+                'mod_crud',
+                'mod_api',
+                'pic_name',
+                'pic_hp',
+                'comt_webdata',
+                'app_anggaran',
+                'app_tindaklanjut',
+                'app_siaspbe',
+                'app_laypemdi',
+            ]);
+
+        if (! $row) {
+            return null;
+        }
+
+        $year = (int) ($row->app_year ?? 0);
+
+        return [
+            'id' => (int) $row->id_webdata,
+            'id_instansi' => (int) $row->id_instansi,
+            'app_name' => $this->editableValue($row->app_name),
+            'app_desc' => $this->editableValue($row->app_desc),
+            'app_year' => $year > 0 ? (string) $year : '',
+            'app_dev' => $this->editableValue($row->app_dev),
+            'app_web' => $this->normalizeDomain($row->app_web),
+            'app_smartcity' => $this->editableValue($row->app_smartcity),
+            'app_siaspbe' => $this->editableValue($row->app_siaspbe),
+            'app_laypemdi' => $this->editableValue($row->app_laypemdi),
+            'app_anggaran' => $this->editableValue($row->app_anggaran),
+            'app_mode' => $this->editableValue($row->app_mode),
+            'app_host' => $this->editableValue($row->app_host),
+            'app_ip' => $this->editableValue($row->app_ip),
+            'app_state' => $this->editableValue($row->app_state),
+            'app_user' => $this->editableValue($row->app_user),
+            'mod_apptype' => $this->editableValue($row->mod_apptype),
+            'app_tindaklanjut' => $this->editableValue($row->app_tindaklanjut),
+            'mod_crud_list' => $this->parseSemicolonTokens($row->mod_crud),
+            'mod_api_list' => $this->parseSemicolonTokens($row->mod_api),
+            'pic_name' => $this->editableValue($row->pic_name),
+            'pic_hp' => $this->editableValue($row->pic_hp),
+            'comt_webdata' => $this->editableValue($row->comt_webdata),
+        ];
+    }
+
+    /**
+     * Tambah data aplikasi baru ke tabel app_md_webdata.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createAplikasi(array $data, int|string|null $userId = null): int
+    {
+        return DB::transaction(function () use ($data, $userId): int {
+            $nextId = ((int) DB::table('app_md_webdata')->max('id_webdata')) + 1;
+            $payload = $this->buildAplikasiPersistencePayload($data, $userId, true);
+            $payload['id_webdata'] = $nextId;
+            $payload['flag_del'] = 0;
+
+            DB::table('app_md_webdata')->insert($payload);
+
+            return $nextId;
+        });
+    }
+
+    /**
+     * Perbarui data aplikasi aktif pada tabel app_md_webdata.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateAplikasi(int $id, array $data, int|string|null $userId = null): bool
+    {
+        $exists = DB::table('app_md_webdata')
+            ->where('id_webdata', $id)
+            ->where('flag_del', 0)
+            ->exists();
+
+        if (! $exists) {
+            return false;
+        }
+
+        DB::table('app_md_webdata')
+            ->where('id_webdata', $id)
+            ->where('flag_del', 0)
+            ->update($this->buildAplikasiPersistencePayload($data, $userId, false));
+
+        return true;
+    }
+
+    /**
+     * Hapus permanen (DELETE FROM) data aplikasi aktif pada tabel app_md_webdata.
+     */
+    public function deleteAplikasi(int $id, int|string|null $userId = null): bool
+    {
+        return DB::table('app_md_webdata')
+            ->where('id_webdata', $id)
+            ->where('flag_del', 0)
+            ->delete() > 0;
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function emptyAplikasiFormOptions(): array
+    {
+        $options = ['instansi' => []];
+        foreach (array_keys(self::APLIKASI_COMBO_DEFAULTS) as $column) {
+            $options[$column] = [];
+        }
+        $options['mod_crud'] = [];
+        $options['mod_api'] = [];
+
+        return $options;
+    }
+
+    /**
+     * Terapkan filter Pencarian, Instansi, Status, Hosting, Layanan Pemdi, dan Smart City ke query app_md_webdata.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  array<int, string>  $exclude
+     */
+    private function applyAplikasiFilters(Builder $query, array $filters, bool $hasInstansi, array $exclude = []): void
+    {
+        if (! in_array('search', $exclude, true)) {
+            $search = trim((string) ($filters['search'] ?? ''));
+            if ($search !== '') {
+                $term = '%'.$search.'%';
+                $query->where(function (Builder $sub) use ($term, $hasInstansi): void {
+                    $sub->where('w.app_name', 'like', $term)
+                        ->orWhere('w.app_web', 'like', $term)
+                        ->orWhere('w.app_desc', 'like', $term)
+                        ->orWhere('w.app_ip', 'like', $term)
+                        ->orWhere('w.pic_name', 'like', $term);
+                    if ($hasInstansi) {
+                        $sub->orWhere('i.name_instansi', 'like', $term);
+                    }
+                });
+            }
+        }
+
+        if (! in_array('instansi_id', $exclude, true)) {
+            $instansiId = (int) ($filters['instansi_id'] ?? 0);
+            if ($instansiId > 0) {
+                $query->where('w.id_instansi', $instansiId);
+            }
+        }
+
+        $exactColumns = [
+            'state' => 'w.app_state',
+            'host' => 'w.app_host',
+            'laypemdi' => 'w.app_laypemdi',
+            'smartcity' => 'w.app_smartcity',
+        ];
+
+        foreach ($exactColumns as $filterKey => $column) {
+            if (! in_array($filterKey, $exclude, true)) {
+                $value = trim((string) ($filters[$filterKey] ?? ''));
+                if ($value !== '') {
+                    $query->where($column, $value);
+                }
+            }
+        }
+    }
+
+    /**
+     * Ambil opsi unik kolom filter Data Aplikasi yang sudah tersaring oleh filter lain yang sedang aktif.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<int, string>
+     */
+    private function distinctAplikasiFilterColumn(string $column, array $filters, bool $hasInstansi, string $filterKey): array
+    {
+        $query = DB::table('app_md_webdata as w')->where('w.flag_del', 0);
+        if ($hasInstansi) {
+            $query->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'w.id_instansi');
+        }
+        $this->applyAplikasiFilters($query, $filters, $hasInstansi, [$filterKey]);
+
+        $values = $query
+            ->whereNotNull('w.'.$column)
+            ->distinct()
+            ->pluck('w.'.$column)
+            ->map(fn (mixed $item): string => trim((string) $item))
+            ->filter(fn (string $item): bool => $item !== '' && $item !== '-')
+            ->values()
+            ->all();
+
+        $selected = trim((string) ($filters[$filterKey] ?? ''));
+        if ($selected !== '' && ! in_array($selected, $values, true)) {
+            $values[] = $selected;
+        }
+
+        sort($values);
+
+        return $values;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function buildAplikasiPersistencePayload(array $data, int|string|null $userId, bool $isCreate): array
+    {
+        $now = now()->format('Y-m-d H:i:s');
+        $year = (int) ($data['app_year'] ?? 0);
+        $domain = $this->normalizeDomain($data['app_web'] ?? null);
+
+        $payload = [
+            'id_instansi' => (int) ($data['id_instansi'] ?? 0),
+            'app_name' => $this->normalizeNotNullField($data['app_name'] ?? null),
+            'app_desc' => $this->normalizeNotNullField($data['app_desc'] ?? null),
+            'app_year' => $year > 0 ? $year : (int) now()->year,
+            'app_dev' => $this->normalizeNotNullField($data['app_dev'] ?? null),
+            'app_web' => $domain !== '' ? $domain : '-',
+            'app_smartcity' => $this->normalizeNotNullField($data['app_smartcity'] ?? null),
+            'app_siaspbe' => $this->normalizeNotNullField($data['app_siaspbe'] ?? null),
+            'app_laypemdi' => $this->normalizeOptionalComboField($data['app_laypemdi'] ?? null),
+            'app_anggaran' => $this->normalizeNotNullField($data['app_anggaran'] ?? null),
+            'app_mode' => $this->normalizeNotNullField($data['app_mode'] ?? null, 'Website'),
+            'app_host' => $this->normalizeNotNullField($data['app_host'] ?? null),
+            'app_ip' => $this->normalizeNotNullField($data['app_ip'] ?? null),
+            'app_state' => $this->normalizeNotNullField($data['app_state'] ?? null, 'Aktif'),
+            'app_user' => $this->normalizeOptionalComboField($data['app_user'] ?? null),
+            'mod_apptype' => $this->normalizeNotNullField($data['mod_apptype'] ?? null),
+            'app_tindaklanjut' => $this->normalizeNotNullField($data['app_tindaklanjut'] ?? null),
+            'mod_crud' => $this->serializeSemicolonTokens($data['mod_crud'] ?? []),
+            'mod_api' => $this->serializeSemicolonTokens($data['mod_api'] ?? []),
+            'pic_name' => $this->normalizeNotNullField($data['pic_name'] ?? null),
+            'pic_hp' => $this->normalizeNotNullField($data['pic_hp'] ?? null),
+            'comt_webdata' => $this->normalizeNotNullField($data['comt_webdata'] ?? null),
+            'tgl_data' => $now,
+        ];
+
+        if (Schema::hasColumn('app_md_webdata', 'id_user')) {
+            $payload['id_user'] = (string) ($userId ?? 1);
+        }
+
+        if ($isCreate && Schema::hasColumn('app_md_webdata', 'tgl_webdata')) {
+            $payload['tgl_webdata'] = $now;
+        }
+
+        return $payload;
+    }
+
+    private function normalizeOptionalComboField(mixed $raw): string
+    {
+        $value = trim((string) ($raw ?? ''));
+
+        return ($value === '' || $value === '-') ? '' : $value;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function parseSemicolonTokens(mixed $raw): array
+    {
+        $parts = explode(';', (string) ($raw ?? ''));
+        $tokens = [];
+
+        foreach ($parts as $part) {
+            $trimmed = trim($part);
+            if ($trimmed !== '' && $trimmed !== '-' && ! in_array($trimmed, $tokens, true)) {
+                $tokens[] = $trimmed;
+            }
+        }
+
+        return $tokens;
+    }
+
+    private function serializeSemicolonTokens(mixed $raw): string
+    {
+        if (! is_array($raw)) {
+            return '';
+        }
+
+        $tokens = [];
+        foreach ($raw as $item) {
+            $trimmed = trim((string) $item);
+            if ($trimmed !== '' && $trimmed !== '-' && ! in_array($trimmed, $tokens, true)) {
+                $tokens[] = $trimmed;
+            }
+        }
+
+        return $tokens === [] ? '' : implode(';', $tokens).';';
     }
 
     /**
@@ -686,7 +1114,6 @@ class AdminDatabaseService
         };
 
         $summaryQuery = $buildBaseQuery();
-        $this->applyWebsiteInstansiFilters($summaryQuery, $isDesa, $filters, $hasKec, $hasKel, $hasWebDesa);
         $statsRows = $summaryQuery->get([
             'i.opd_web',
             'i.jum_konten',
@@ -1108,37 +1535,54 @@ class AdminDatabaseService
     }
 
     /**
-     * Hapus (soft-delete flag_del = 1) data Website Instansi pada tabel app_md_instansi.
+     * Hapus permanen (DELETE FROM) data Website Instansi pada tabel app_md_instansi (+ app_dat_webdesa untuk DESA jika tidak dipakai lagi).
      */
     public function deleteWebsiteInstansi(string $categorySlug, int $id, int|string|null $userId = null): bool
     {
         $categoryMeta = self::WEBSITE_CATEGORIES[$categorySlug] ?? null;
-        if ($categoryMeta === null) {
+        if ($categoryMeta === null || ! $this->hasTable('app_md_instansi')) {
             return false;
         }
 
-        $exists = DB::table('app_md_instansi')
-            ->where('id_instansi', $id)
-            ->where('type_instansi', $categoryMeta['type'])
-            ->where('flag_del', 0)
-            ->exists();
+        return DB::transaction(function () use ($categoryMeta, $id): bool {
+            $row = DB::table('app_md_instansi')
+                ->where('id_instansi', $id)
+                ->where('type_instansi', $categoryMeta['type'])
+                ->where('flag_del', 0)
+                ->first(['id_instansi', 'idx_kec', 'idx_kel']);
 
-        if (! $exists) {
-            return false;
-        }
+            if (! $row) {
+                return false;
+            }
 
-        $updateData = ['flag_del' => 1];
-        if (Schema::hasColumn('app_md_instansi', 'id_user')) {
-            $updateData['id_user'] = (string) ($userId ?? 1);
-        }
+            $deleted = DB::table('app_md_instansi')
+                ->where('id_instansi', $id)
+                ->where('type_instansi', $categoryMeta['type'])
+                ->where('flag_del', 0)
+                ->delete();
 
-        DB::table('app_md_instansi')
-            ->where('id_instansi', $id)
-            ->where('type_instansi', $categoryMeta['type'])
-            ->where('flag_del', 0)
-            ->update($updateData);
+            if ($deleted > 0 && $categoryMeta['type'] === 'DESA' && $this->hasTable('app_dat_webdesa')) {
+                $kecId = (int) ($row->idx_kec ?? 0);
+                $kelId = (int) ($row->idx_kel ?? 0);
+                if ($kecId > 0 && $kelId > 0) {
+                    $stillUsed = DB::table('app_md_instansi')
+                        ->where('type_instansi', 'DESA')
+                        ->where('idx_kec', $kecId)
+                        ->where('idx_kel', $kelId)
+                        ->where('flag_del', 0)
+                        ->exists();
+                    if (! $stillUsed) {
+                        DB::table('app_dat_webdesa')
+                            ->where('id_kec', $kecId)
+                            ->where('id_kel', $kelId)
+                            ->where('flag_del', 0)
+                            ->delete();
+                    }
+                }
+            }
 
-        return true;
+            return $deleted > 0;
+        });
     }
 
     /**
@@ -1320,12 +1764,9 @@ class AdminDatabaseService
         $hasInstansi = $this->hasTable('app_md_instansi');
         $hasGolongan = $this->hasTable('app_md_golongan');
 
-        $summaryQuery = DB::table('app_md_maildata as m')->where('m.flag_del', 0);
-        if ($hasInstansi) {
-            $summaryQuery->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi');
-        }
-        $this->applyEmailFilters($summaryQuery, $filters, $hasInstansi);
-        $summaryRows = $summaryQuery->get(['m.id_instansi', 'm.data_mail', 'm.data_nip']);
+        $summaryRows = DB::table('app_md_maildata')
+            ->where('flag_del', 0)
+            ->get(['id_instansi', 'data_mail', 'data_nip']);
 
         $total = $summaryRows->count();
         $bogorkabCount = 0;
@@ -1691,28 +2132,14 @@ class AdminDatabaseService
     }
 
     /**
-     * Hapus (soft-delete flag_del=1) data email pada tabel app_md_maildata.
+     * Hapus permanen (DELETE FROM) data email pada tabel app_md_maildata.
      */
     public function deleteEmail(int $id, int|string|null $userId = null): bool
     {
-        $exists = DB::table('app_md_maildata')
+        return DB::table('app_md_maildata')
             ->where('id_maildata', $id)
             ->where('flag_del', 0)
-            ->exists();
-
-        if (! $exists) {
-            return false;
-        }
-
-        DB::table('app_md_maildata')
-            ->where('id_maildata', $id)
-            ->where('flag_del', 0)
-            ->update([
-                'flag_del' => 1,
-                'id_user' => (string) ($userId ?? 1),
-            ]);
-
-        return true;
+            ->delete() > 0;
     }
 
     /**
@@ -1757,11 +2184,11 @@ class AdminDatabaseService
         return $fallbackId !== null ? (int) $fallbackId : 0;
     }
 
-    private function normalizeNotNullField(mixed $raw): string
+    private function normalizeNotNullField(mixed $raw, string $fallback = '-'): string
     {
         $value = trim((string) ($raw ?? ''));
 
-        return $value !== '' ? $value : '-';
+        return $value !== '' ? $value : $fallback;
     }
 
     private function editableValue(mixed $raw): string

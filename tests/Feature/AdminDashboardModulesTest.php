@@ -232,7 +232,7 @@ class AdminDashboardModulesTest extends TestCase
         $this->assertSame('-', $minimalCreated->data_phone);
         $this->assertSame('-', $minimalCreated->comt_maildata);
 
-        // 3b. Filter kontekstual: memilih Instansi = 2 menyaring tabel, ringkasan KPI, serta opsi Golongan & Domain yang relevan
+        // 3b. Filter kontekstual: memilih Instansi = 2 menyaring tabel serta opsi Golongan & Domain yang relevan, sedangkan KPI ringkasan atas tetap global
         $filteredByInstansi = $this->get(route('staff.emails.index', ['instansi_id' => 2]));
         $filteredByInstansi->assertOk();
         $filteredByInstansi->assertSee('BUDI SANTOSO');
@@ -242,12 +242,13 @@ class AdminDashboardModulesTest extends TestCase
         $filteredByInstansi->assertViewHas('dataset', function (array $dataset): bool {
             $domainValues = collect($dataset['domain_options'])->pluck('value')->all();
 
-            return $dataset['summary']['total'] === 2
-                && $dataset['summary']['instansi_count'] === 1
+            return $dataset['rows']->total() === 2
+                && $dataset['summary']['total'] === 3
+                && $dataset['summary']['instansi_count'] === 2
                 && $domainValues === ['bogorkab'];
         });
 
-        // Memilih Golongan = 12 menyaring tabel dan opsi Instansi pada filter hanya menyisakan DISKOMINFO UJI
+        // Memilih Golongan = 12 menyaring tabel dan opsi Instansi pada filter hanya menyisakan DISKOMINFO UJI, KPI ringkasan tetap global
         $filteredByGolongan = $this->get(route('staff.emails.index', ['golongan_id' => 12]));
         $filteredByGolongan->assertOk();
         $filteredByGolongan->assertSee('Siti Aminah');
@@ -255,7 +256,8 @@ class AdminDashboardModulesTest extends TestCase
         $filteredByGolongan->assertViewHas('dataset', function (array $dataset): bool {
             $instansiNames = collect($dataset['instansi_options'])->pluck('name')->all();
 
-            return $dataset['summary']['total'] === 1
+            return $dataset['rows']->total() === 1
+                && $dataset['summary']['total'] === 3
                 && $instansiNames === ['DISKOMINFO UJI'];
         });
 
@@ -301,14 +303,12 @@ class AdminDashboardModulesTest extends TestCase
         $this->assertSame(11, (int) $updated->id_golongan);
         $this->assertSame('Pranata Komputer Ahli Muda', $updated->data_jab);
 
-        // 7. Delete (DELETE /staff/emails/51) melakukan soft delete flag_del = 1
+        // 7. Delete (DELETE /staff/emails/51) menghapus permanen baris di app_md_maildata
         $deleteResponse = $this->delete(route('staff.emails.destroy', 51));
         $deleteResponse->assertRedirect(route('staff.emails.index'));
         $deleteResponse->assertSessionHas('success');
 
-        $deleted = DB::table('app_md_maildata')->where('id_maildata', 51)->first();
-        $this->assertNotNull($deleted);
-        $this->assertSame(1, (int) $deleted->flag_del);
+        $this->assertDatabaseMissing('app_md_maildata', ['id_maildata' => 51]);
 
         $afterDeletePage = $this->get(route('staff.emails.index', ['search' => 'siti.aminah']));
         $afterDeletePage->assertOk();
@@ -359,14 +359,15 @@ class AdminDashboardModulesTest extends TestCase
         $dinasPage->assertDontSee('Golongan');
         $dinasPage->assertDontSee('Nama</label>', false);
 
-        // 1b. Ringkasan 5 KPI mengikuti filter aktif (domain_status=belum hanya menyisakan DINAS BARU TANPA DOMAIN)
+        // 1b. Ringkasan 5 KPI tetap menampilkan total kategori walaupun tabel difilter (domain_status=belum menyaring rows saja)
         $filteredEmpty = $this->get(route('staff.websites.category', ['kategori' => 'dinas', 'domain_status' => 'belum']));
         $filteredEmpty->assertOk();
         $filteredEmpty->assertViewHas('dataset', function (array $dataset): bool {
-            return $dataset['summary']['total'] === 1
-                && $dataset['summary']['with_domain'] === 0
+            return $dataset['rows']->total() === 1
+                && $dataset['summary']['total'] === 2
+                && $dataset['summary']['with_domain'] === 1
                 && $dataset['summary']['without_domain'] === 1
-                && $dataset['summary']['total_konten'] === 0;
+                && $dataset['summary']['total_konten'] === 120;
         });
 
         // 2. Create Website Dinas (POST /staff/websites/dinas) + pertahankan filter
@@ -428,10 +429,10 @@ class AdminDashboardModulesTest extends TestCase
         $this->assertSame(60, (int) $updatedDinas->jum_konten);
         $this->assertSame($originalHash, $updatedDinas->str_pswd_hsh);
 
-        // 5. Soft delete Website Dinas (flag_del = 1)
+        // 5. Hapus permanen Website Dinas (DELETE FROM app_md_instansi)
         $deleteDinas = $this->delete(route('staff.websites.destroy', ['kategori' => 'dinas', 'instansiId' => 8]));
         $deleteDinas->assertRedirect(route('staff.websites.category', 'dinas'));
-        $this->assertSame(1, (int) DB::table('app_md_instansi')->where('id_instansi', 8)->value('flag_del'));
+        $this->assertDatabaseMissing('app_md_instansi', ['id_instansi' => 8]);
 
         // 6. Website Desa: menampilkan field Kecamatan/Desa + Tahun Registrasi & Platform (tanpa field form Jumlah Konten) + sinkronisasi app_dat_webdesa
         $desaPage = $this->get(route('staff.websites.category', 'desa'));
@@ -469,6 +470,15 @@ class AdminDashboardModulesTest extends TestCase
             'reg_thn' => 2026,
             'web_form' => 'SIDEKA-NG',
         ]);
+
+        // 7. Hapus permanen Website Desa juga menghapus pasangan barisnya di app_md_instansi & app_dat_webdesa
+        $desaId = (int) DB::table('app_md_instansi')
+            ->where('name_instansi', 'DESA CIPEUJEUH UJI')
+            ->value('id_instansi');
+        $deleteDesa = $this->delete(route('staff.websites.destroy', ['kategori' => 'desa', 'instansiId' => $desaId]));
+        $deleteDesa->assertRedirect(route('staff.websites.category', 'desa'));
+        $this->assertDatabaseMissing('app_md_instansi', ['id_instansi' => $desaId]);
+        $this->assertDatabaseMissing('app_dat_webdesa', ['id_kec' => 10, 'id_kel' => 21]);
     }
 
     public function test_non_staff_cannot_mutate_website_instansi(): void
@@ -493,6 +503,189 @@ class AdminDashboardModulesTest extends TestCase
 
         $this->assertSame(0, (int) DB::table('app_md_instansi')->where('id_instansi', 2)->value('flag_del'));
         $this->assertDatabaseMissing('app_md_instansi', ['name_instansi' => 'DISKOMINFO PALSU']);
+    }
+
+    public function test_staff_can_create_edit_update_and_delete_aplikasi_with_connected_combos(): void
+    {
+        $this->seedLegacyAdminTables();
+        DB::table('app_md_instansi')->insert([
+            'id_instansi' => 99,
+            'name_instansi' => 'ADMIN-APTIKA',
+            'type_instansi' => 'ADMIN',
+            'opd_web' => '-',
+            'flag_del' => 0,
+        ]);
+
+        $petugas = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+        $this->actingAs($petugas, 'staff');
+
+        // 1. Halaman Data Aplikasi menampilkan tombol + Tambah Aplikasi, auto-filter (tanpa Terapkan Filter & Reset), modal CRUD & semua blok Gambar 2, tanpa ADMIN di dropdown Instansi
+        $indexResponse = $this->get(route('staff.aplikasi.index'));
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('+ Tambah Aplikasi');
+        $indexResponse->assertDontSee('>Terapkan Filter</button>', false);
+        $indexResponse->assertDontSee('>Reset</a>', false);
+        $indexResponse->assertSee('id="aplikasi-crud-modal"', false);
+        $indexResponse->assertSee('TAMBAH APLIKASI');
+        $indexResponse->assertSee('DESKRIPSI');
+        $indexResponse->assertSee('IMPLEMENTASI');
+        $indexResponse->assertSee('FASILITAS');
+        $indexResponse->assertSee('KONTAK');
+        $indexResponse->assertSee('Kategori Smartcity');
+        $indexResponse->assertSee('Arsitektur SPBE');
+        $indexResponse->assertSee('<option value="-" selected>-</option>', false);
+        $indexResponse->assertSee('Layanan PEMDI');
+        $indexResponse->assertSee('Tindak Lanjut');
+        $indexResponse->assertSee('Fitur Aplikasi');
+        $indexResponse->assertSee('Interface');
+        $indexResponse->assertViewHas('dataset', function (array $dataset): bool {
+            $instansiNames = collect($dataset['form_options']['instansi'])->pluck('name')->all();
+
+            return ! in_array('ADMIN-APTIKA', $instansiNames, true)
+                && in_array('DISKOMINFO UJI', $instansiNames, true)
+                && in_array('Smart Governance', $dataset['form_options']['app_smartcity'], true)
+                && in_array('01.01 Aplikasi Layanan Publik', $dataset['form_options']['app_siaspbe'], true)
+                && in_array('RUNNING APPLICATION', $dataset['form_options']['app_tindaklanjut'], true);
+        });
+
+        // 2. Validasi menolak instansi ADMIN dan pilihan combo tidak sah
+        $invalidInstansi = $this->from(route('staff.aplikasi.index'))
+            ->post(route('staff.aplikasi.store'), [
+                'id_instansi' => 99,
+                'app_name' => 'Aplikasi Tidak Sah',
+                'app_smartcity' => 'Invalid Smartcity',
+            ]);
+        $invalidInstansi->assertRedirect(route('staff.aplikasi.index'));
+        $invalidInstansi->assertSessionHasErrors(['id_instansi', 'app_smartcity']);
+
+        // 3. Create (POST /staff/aplikasi) lengkap dengan seluruh combo + checkbox Fitur & Interface
+        $storeResponse = $this->post(route('staff.aplikasi.store'), [
+            '_filter_instansi_id' => 1,
+            'id_instansi' => 1,
+            'app_name' => 'Portal Layanan Terpadu',
+            'app_desc' => 'Portal layanan satu pintu Pemkab Bogor',
+            'app_year' => 2026,
+            'app_dev' => 'Diskominfo Bogor',
+            'app_web' => 'https://portal.bogorkab.go.id/',
+            'app_smartcity' => 'Smart Governance',
+            'app_siaspbe' => '01.01 Aplikasi Layanan Publik',
+            'app_laypemdi' => 'LAYANAN PRIORITAS',
+            'app_anggaran' => 'APBD',
+            'app_mode' => 'Website',
+            'app_host' => 'Server Diskominfo',
+            'app_ip' => '103.180.125.148',
+            'app_state' => 'Aktif',
+            'app_user' => 'Publik/Masyarakat',
+            'mod_apptype' => 'Pelayanan Publik',
+            'app_tindaklanjut' => 'RUNNING APPLICATION',
+            'mod_crud' => ['Login', 'Tambah Data', 'Approval'],
+            'mod_api' => ['vs Aplikasi Pusat', 'vs Aplikasi Dinas Lain'],
+            'pic_name' => 'Andi Wijaya',
+            'pic_hp' => '081211112222',
+            'comt_webdata' => 'Sudah terhubung SSO',
+        ]);
+        $storeResponse->assertRedirect(route('staff.aplikasi.index', ['instansi_id' => 1]));
+        $storeResponse->assertSessionHas('success');
+        $this->get(route('staff.aplikasi.index', ['instansi_id' => 1]))
+            ->assertOk()
+            ->assertSee('Portal Layanan Terpadu');
+
+        $created = DB::table('app_md_webdata')->where('app_name', 'Portal Layanan Terpadu')->first();
+        $this->assertNotNull($created);
+        $this->assertSame(12, (int) $created->id_webdata);
+        $this->assertSame(1, (int) $created->id_instansi);
+        $this->assertSame('portal.bogorkab.go.id', $created->app_web);
+        $this->assertSame('01.01 Aplikasi Layanan Publik', $created->app_siaspbe);
+        $this->assertSame('Login;Tambah Data;Approval;', $created->mod_crud);
+        $this->assertSame('vs Aplikasi Pusat;vs Aplikasi Dinas Lain;', $created->mod_api);
+        $this->assertSame(0, (int) $created->flag_del);
+
+        // 4. Filter kontekstual: filter host="Server Dinas" menyaring tabel & opsi status ("Tidak Aktif"), sedangkan 6 KPI atas tetap global
+        $filteredByHost = $this->get(route('staff.aplikasi.index', ['host' => 'Server Dinas']));
+        $filteredByHost->assertOk();
+        $filteredByHost->assertSee('APLIKASI NONAKTIF UJI');
+        $filteredByHost->assertDontSee('Portal Layanan Terpadu');
+        $filteredByHost->assertViewHas('dataset', function (array $dataset): bool {
+            return $dataset['rows']->total() === 1
+                && $dataset['summary']['total'] === 3
+                && $dataset['summary']['aktif'] === 2
+                && $dataset['summary']['nonaktif'] === 1
+                && $dataset['options']['states'] === ['Tidak Aktif'];
+        });
+
+        // 5. Mode Edit (?edit=12) otomatis membuka pop-up modal dengan nilai terisi & checkbox tercentang
+        $editResponse = $this->get(route('staff.aplikasi.index', ['edit' => 12]));
+        $editResponse->assertOk();
+        $editResponse->assertSee('EDIT APLIKASI');
+        $editResponse->assertSee('Portal Layanan Terpadu');
+        $editResponse->assertSee('Sudah terhubung SSO');
+
+        // 6. Update (PUT /staff/aplikasi/12)
+        $updateResponse = $this->put(route('staff.aplikasi.update', 12), [
+            '_edit_id' => 12,
+            'id_instansi' => 2,
+            'app_name' => 'Portal Layanan Terpadu V2',
+            'app_desc' => 'Versi pembaruan',
+            'app_year' => 2026,
+            'app_dev' => 'Diskominfo Bogor',
+            'app_web' => 'portalv2.bogorkab.go.id',
+            'app_smartcity' => 'Smart Society',
+            'app_siaspbe' => '01.02 Aplikasi Administrasi Pemerintahan',
+            'app_laypemdi' => 'LAYANAN INSTANSIONAL',
+            'app_anggaran' => 'NON APBD',
+            'app_mode' => 'Mobile',
+            'app_host' => 'Hosting Lainnya',
+            'app_ip' => '10.20.30.40',
+            'app_state' => 'Tidak Aktif',
+            'app_user' => 'Lingkup Dinas',
+            'mod_apptype' => 'Administrasi Pemerintahan',
+            'app_tindaklanjut' => 'EVALUATE / HOLD',
+            'mod_crud' => ['Login', 'Cetak'],
+            'mod_api' => ['Tidak Ada Interface'],
+            'pic_name' => 'Budi Santoso',
+            'pic_hp' => '081355556666',
+            'comt_webdata' => 'Evaluasi berkala',
+        ]);
+        $updateResponse->assertRedirect(route('staff.aplikasi.index'));
+        $updateResponse->assertSessionHas('success');
+
+        $updated = DB::table('app_md_webdata')->where('id_webdata', 12)->first();
+        $this->assertNotNull($updated);
+        $this->assertSame(2, (int) $updated->id_instansi);
+        $this->assertSame('Portal Layanan Terpadu V2', $updated->app_name);
+        $this->assertSame('Smart Society', $updated->app_smartcity);
+        $this->assertSame('Login;Cetak;', $updated->mod_crud);
+        $this->assertSame('Tidak Ada Interface;', $updated->mod_api);
+
+        // 7. Delete (DELETE /staff/aplikasi/12) menghapus permanen baris di app_md_webdata
+        $deleteResponse = $this->delete(route('staff.aplikasi.destroy', 12));
+        $deleteResponse->assertRedirect(route('staff.aplikasi.index'));
+        $deleteResponse->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('app_md_webdata', ['id_webdata' => 12]);
+        $this->get(route('staff.aplikasi.index', ['search' => 'Portal Layanan Terpadu V2']))
+            ->assertOk()
+            ->assertDontSee('portalv2.bogorkab.go.id');
+    }
+
+    public function test_non_staff_cannot_mutate_aplikasi_data(): void
+    {
+        $this->seedLegacyAdminTables();
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+
+        $this->actingAs($operator, 'web');
+
+        $payload = [
+            'id_instansi' => 2,
+            'app_name' => 'Aplikasi Ilegal',
+        ];
+
+        $this->post(route('staff.aplikasi.store'), $payload)->assertForbidden();
+        $this->put(route('staff.aplikasi.update', 10), $payload)->assertForbidden();
+        $this->delete(route('staff.aplikasi.destroy', 10))->assertForbidden();
+
+        $this->assertSame(0, (int) DB::table('app_md_webdata')->where('id_webdata', 10)->value('flag_del'));
+        $this->assertDatabaseMissing('app_md_webdata', ['app_name' => 'Aplikasi Ilegal']);
     }
 
     private function seedLegacyAdminTables(): void

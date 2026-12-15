@@ -191,7 +191,7 @@
                                     </a>
                                     <form method="POST"
                                           action="{{ route('staff.emails.destroy', $item['id']) }}"
-                                          data-confirm-submit="Hapus akun email {{ $item['name'] }} ({{ $item['email'] }})?">
+                                          data-confirm-submit="Hapus permanen akun email {{ $item['name'] }} ({{ $item['email'] }}) dari database?">
                                         @csrf
                                         @method('DELETE')
                                         <input type="hidden" name="_filter_search" value="{{ $activeFilterParams['search'] ?? '' }}">

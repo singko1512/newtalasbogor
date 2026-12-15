@@ -321,7 +321,7 @@
                                     </a>
                                     <form method="POST"
                                           action="{{ route('staff.websites.destroy', ['kategori' => $kategori, 'instansiId' => $site['id']]) }}"
-                                          data-confirm-submit="Hapus website instansi {{ $site['name'] }} ({{ $site['domain'] }})?">
+                                          data-confirm-submit="Hapus permanen website instansi {{ $site['name'] }} ({{ $site['domain'] }}) dari database?">
                                         @csrf
                                         @method('DELETE')
                                         <input type="hidden" name="_filter_search" value="{{ $activeFilterParams['search'] ?? '' }}">

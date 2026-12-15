@@ -13,6 +13,8 @@ use App\Services\TicketWorkflowService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -191,5 +193,64 @@ class TicketManagementController extends Controller
         );
 
         return back()->with('success', 'Status tiket berhasil diperbarui menjadi '.(Ticket::STATUSES[$validated['status']] ?? $validated['status']).'.');
+    }
+
+    public function destroy(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $this->authorize('manage', $ticket);
+
+        $ticketNumber = $ticket->ticket_number;
+        $storedPaths = $ticket->attachments()
+            ->pluck('stored_path')
+            ->filter(fn (mixed $path): bool => is_string($path) && trim($path) !== '')
+            ->values()
+            ->all();
+
+        DB::transaction(function () use ($ticket): void {
+            $ticket->delete();
+        });
+
+        if ($storedPaths !== []) {
+            Storage::disk('local')->delete($storedPaths);
+        }
+
+        return redirect()
+            ->to($this->resolveDeleteRedirectTarget($request))
+            ->with('success', "E-tiket {$ticketNumber} berhasil dihapus permanen dari database.");
+    }
+
+    private function resolveDeleteRedirectTarget(Request $request): string
+    {
+        $fallback = route('staff.tickets.index');
+        $rawRedirect = trim((string) $request->input('_redirect', ''));
+
+        if ($rawRedirect === '') {
+            return $fallback;
+        }
+
+        $parsed = parse_url($rawRedirect);
+        if (! is_array($parsed)) {
+            return $fallback;
+        }
+
+        $requestHost = $request->getHost();
+        if (isset($parsed['host']) && strcasecmp((string) $parsed['host'], $requestHost) !== 0) {
+            return $fallback;
+        }
+
+        $path = $parsed['path'] ?? '';
+        $allowedPaths = [
+            parse_url(route('staff.tickets.index'), PHP_URL_PATH),
+            parse_url(route('staff.tickets.incoming'), PHP_URL_PATH),
+            parse_url(route('staff.tickets.my'), PHP_URL_PATH),
+        ];
+
+        if (! in_array($path, $allowedPaths, true)) {
+            return $fallback;
+        }
+
+        return isset($parsed['query']) && $parsed['query'] !== ''
+            ? $path.'?'.$parsed['query']
+            : $path;
     }
 }

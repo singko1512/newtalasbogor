@@ -131,9 +131,12 @@
                                 <div><x-badge-sla :ticket="$ticket" :threshold="$warningThreshold" /></div>
                             </td>
                             <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                                <a href="{{ route('staff.tickets.show', $ticket) }}" class="inline-flex items-center rounded-lg border border-[#d6ded7] bg-white px-3 py-1.5 text-xs font-semibold text-[#10231b] shadow-2xs hover:border-[#1b4332] hover:bg-slate-50">
-                                    Kelola
-                                </a>
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    <a href="{{ route('staff.tickets.show', $ticket) }}" class="inline-flex items-center rounded-lg border border-[#d6ded7] bg-white px-3 py-1.5 text-xs font-semibold text-[#10231b] shadow-2xs hover:border-[#1b4332] hover:bg-slate-50">
+                                        Kelola
+                                    </a>
+                                    @include('staff.tickets.partials.delete-button', ['ticket' => $ticket, 'redirectTo' => request()->fullUrl()])
+                                </div>
                             </td>
                         </tr>
                     @empty

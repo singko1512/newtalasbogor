@@ -24,6 +24,7 @@
             <x-badge-priority :ticket="$ticket" />
             <x-badge-status :ticket="$ticket" />
             <x-badge-sla :ticket="$ticket" :threshold="$warningThreshold" />
+            @include('staff.tickets.partials.delete-button', ['ticket' => $ticket, 'label' => 'Hapus E-Tiket'])
         </div>
     </div>
 

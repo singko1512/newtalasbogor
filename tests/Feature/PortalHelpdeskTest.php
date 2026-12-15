@@ -315,4 +315,54 @@ class PortalHelpdeskTest extends TestCase
             ->assertSee('Tanya syarat teknis subdomain instansi baru')
             ->assertSee('Pertanyaan / Konsultasi');
     }
+
+    public function test_staff_can_permanently_delete_ticket_and_clean_up_attachments(): void
+    {
+        Storage::fake('local');
+
+        $pegawai = User::query()->where('name', 'DINKES')->firstOrFail();
+        $staff = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+        $category = Category::query()->firstOrFail();
+
+        $this->actingAs($pegawai, 'pegawai');
+        $this->post(route('pegawai.tickets.store'), [
+            'ticket_type' => Ticket::TYPE_SERVICE_REQUEST,
+            'category_id' => $category->id,
+            'title' => 'Tiket Uji Hapus Permanen',
+            'location_detail' => 'hapus.bogorkab.go.id',
+            'urgency' => Ticket::PRIORITY_MEDIUM,
+            'description' => 'Permohonan uji untuk penghapusan permanen e-tiket.',
+            'attachments' => [UploadedFile::fake()->create('dokumen.pdf', 120, 'application/pdf')],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $ticket = Ticket::query()->where('title', 'Tiket Uji Hapus Permanen')->firstOrFail();
+        $storedPath = (string) $ticket->attachments()->value('stored_path');
+        $this->assertNotSame('', $storedPath);
+        Storage::disk('local')->assertExists($storedPath);
+
+        // Pegawai tidak boleh menghapus tiket via endpoint staff
+        $this->delete(route('staff.tickets.destroy', $ticket))->assertRedirect(route('login'));
+        $this->actingAs($pegawai, 'web');
+        $this->delete(route('staff.tickets.destroy', $ticket))->assertForbidden();
+        $this->assertDatabaseHas('tickets', ['id' => $ticket->id]);
+
+        // Staff melihat tombol Hapus di daftar Semua E-Tiket dan menghapus permanen beserta lampiran
+        $this->actingAs($staff, 'staff');
+        $this->get(route('staff.tickets.index', ['search' => 'Tiket Uji Hapus Permanen']))
+            ->assertOk()
+            ->assertSee('Tiket Uji Hapus Permanen')
+            ->assertSee('Hapus');
+
+        $deleteResponse = $this->delete(route('staff.tickets.destroy', $ticket), [
+            '_redirect' => route('staff.tickets.index', ['status' => 'open']),
+        ]);
+        $deleteResponse->assertRedirect('/staff/tickets?status=open');
+        $deleteResponse->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('tickets', ['id' => $ticket->id]);
+        $this->assertDatabaseMissing('ticket_attachments', ['ticket_id' => $ticket->id]);
+        $this->assertDatabaseMissing('ticket_histories', ['ticket_id' => $ticket->id]);
+        $this->assertDatabaseMissing('notifications', ['ticket_id' => $ticket->id]);
+        Storage::disk('local')->assertMissing($storedPath);
+    }
 }

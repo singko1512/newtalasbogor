@@ -680,6 +680,114 @@ document.addEventListener('DOMContentLoaded', () => {
         onOpenCreate: () => syncWebsiteKelurahanOptions(false),
     });
 
+    const aplikasiInterfaceCheckboxes = Array.from(
+        document.querySelectorAll('input[data-aplikasi-interface-checkbox]')
+    );
+    aplikasiInterfaceCheckboxes.forEach((checkbox) => {
+        checkbox.addEventListener('change', () => {
+            if (!checkbox.checked) {
+                return;
+            }
+            if (checkbox.value === 'Tidak Ada Interface') {
+                aplikasiInterfaceCheckboxes.forEach((other) => {
+                    if (other !== checkbox) {
+                        other.checked = false;
+                    }
+                });
+                return;
+            }
+            aplikasiInterfaceCheckboxes.forEach((other) => {
+                if (other.value === 'Tidak Ada Interface') {
+                    other.checked = false;
+                }
+            });
+        });
+    });
+
+    const aplikasiInstansiSelect = document.getElementById('aplikasi-form-instansi');
+    const aplikasiUserSelect = document.getElementById('aplikasi-form-user');
+    const aplikasiStateSelect = document.getElementById('aplikasi-form-state');
+    const aplikasiTindakLanjutSelect = document.getElementById('aplikasi-form-tindaklanjut');
+    const setSelectIfHasOption = (selectEl, value) => {
+        if (!(selectEl instanceof HTMLSelectElement)) {
+            return;
+        }
+        const exists = Array.from(selectEl.options).some((opt) => opt.value === value);
+        if (exists) {
+            selectEl.value = value;
+        }
+    };
+
+    if (aplikasiInstansiSelect instanceof HTMLSelectElement && aplikasiUserSelect instanceof HTMLSelectElement) {
+        aplikasiInstansiSelect.addEventListener('change', () => {
+            if (aplikasiUserSelect.value !== '') {
+                return;
+            }
+            const selectedOption = aplikasiInstansiSelect.options[aplikasiInstansiSelect.selectedIndex];
+            const instType = selectedOption?.getAttribute('data-instansi-type') || '';
+            if (instType === 'KECAMATAN' || instType === 'KELURAHAN' || instType === 'DESA') {
+                setSelectIfHasOption(aplikasiUserSelect, 'Kecamatan/Desa/Kelurahan');
+            }
+        });
+    }
+
+    if (aplikasiStateSelect instanceof HTMLSelectElement && aplikasiTindakLanjutSelect instanceof HTMLSelectElement) {
+        aplikasiStateSelect.addEventListener('change', () => {
+            if (aplikasiStateSelect.value === 'Aktif' && aplikasiTindakLanjutSelect.value === '') {
+                setSelectIfHasOption(aplikasiTindakLanjutSelect, 'RUNNING APPLICATION');
+            }
+        });
+    }
+
+    bindAutoFilterForm({
+        formSelector: 'form[data-aplikasi-filter-form]',
+        selectSelector: 'select[data-aplikasi-auto-filter]',
+        searchSelector: 'input[data-aplikasi-search-input]',
+        clearSelector: '[data-aplikasi-search-clear]',
+        storageKey: 'talas_aplikasi_search_focus',
+    });
+
+    bindAdminCrudModal({
+        modalId: 'aplikasi-crud-modal',
+        formSelector: 'form[data-aplikasi-crud-form]',
+        openTriggerSelector: '[data-aplikasi-create-open]',
+        closeTriggerSelector: '[data-aplikasi-modal-close]',
+        titleSelector: '[data-aplikasi-modal-title]',
+        dotSelector: '[data-aplikasi-modal-dot]',
+        errorSelector: '[data-aplikasi-field-error]',
+        fieldNames: [
+            'id_instansi',
+            'app_name',
+            'app_desc',
+            'app_year',
+            'app_dev',
+            'app_web',
+            'app_smartcity',
+            'app_siaspbe',
+            'app_laypemdi',
+            'app_anggaran',
+            'app_mode',
+            'app_host',
+            'app_ip',
+            'app_state',
+            'app_user',
+            'mod_apptype',
+            'app_tindaklanjut',
+            'pic_name',
+            'pic_hp',
+            'comt_webdata',
+        ],
+        defaultCreateTitle: 'TAMBAH APLIKASI',
+        focusFieldName: 'id_instansi',
+        onOpenCreate: (form) => {
+            form.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+                if (checkbox instanceof HTMLInputElement) {
+                    checkbox.checked = false;
+                }
+            });
+        },
+    });
+
     document.querySelectorAll('form[data-confirm-submit]').forEach((form) => {
         form.addEventListener('submit', (event) => {
             const message = form.getAttribute('data-confirm-submit') || 'Lanjutkan tindakan ini?';

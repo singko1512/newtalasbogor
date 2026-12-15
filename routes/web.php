@@ -94,6 +94,9 @@ Route::prefix('staff')
         Route::get('/tickets/{ticket}', [TicketManagementController::class, 'show'])->name('tickets.show');
 
         Route::get('/aplikasi', [AplikasiController::class, 'index'])->name('aplikasi.index');
+        Route::post('/aplikasi', [AplikasiController::class, 'store'])->name('aplikasi.store');
+        Route::put('/aplikasi/{aplikasiId}', [AplikasiController::class, 'update'])->whereNumber('aplikasiId')->name('aplikasi.update');
+        Route::delete('/aplikasi/{aplikasiId}', [AplikasiController::class, 'destroy'])->whereNumber('aplikasiId')->name('aplikasi.destroy');
 
         Route::get('/websites', [WebsiteController::class, 'index'])->name('websites.index');
         Route::get('/websites/{kategori}', [WebsiteController::class, 'category'])
@@ -118,6 +121,7 @@ Route::prefix('staff')
         Route::post('/tickets/{ticket}/verify', [TicketManagementController::class, 'verify'])->name('tickets.verify');
         Route::patch('/tickets/{ticket}/priority', [TicketManagementController::class, 'updatePriority'])->name('tickets.priority');
         Route::patch('/tickets/{ticket}/status', [TicketManagementController::class, 'updateStatus'])->name('tickets.status');
+        Route::delete('/tickets/{ticket}', [TicketManagementController::class, 'destroy'])->name('tickets.destroy');
         Route::post('/tickets/{ticket}/replies', [TicketReplyController::class, 'store'])->name('tickets.replies.store');
         Route::get('/attachments/{attachment}', [AttachmentController::class, 'download'])->name('attachments.download');
 

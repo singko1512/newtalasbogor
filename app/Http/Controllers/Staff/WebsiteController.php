@@ -95,7 +95,7 @@ class WebsiteController extends Controller
 
         return redirect()
             ->route('staff.websites.category', $this->extractFilterRedirectParams($request, $kategori))
-            ->with('success', 'Data website instansi berhasil dihapus dari daftar aktif.');
+            ->with('success', 'Data website instansi berhasil dihapus permanen dari database.');
     }
 
     /**
