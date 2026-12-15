@@ -317,11 +317,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const ticketTypeRadios = document.querySelectorAll('input[name="ticket_type"]');
     const questionPanel = document.querySelector('[data-question-panel]');
     const serviceCategoryGroup = document.querySelector('[data-service-category-group]');
+    const serviceMetadataGroup = document.querySelector('[data-service-metadata-group]');
     if (ticketTypeRadios.length > 0 && questionPanel) {
         const sectionHeading = document.querySelector('[data-ticket-section-heading]');
         const modeBadge = document.querySelector('[data-ticket-mode-badge]');
         const titleLabelText = document.querySelector('[data-title-label-text]');
         const titleInput = document.getElementById('title');
+        const locationInput = document.getElementById('location_detail');
+        const urgencySelect = document.getElementById('urgency');
         const descLabelText = document.querySelector('[data-description-label-text]');
         const descInput = document.getElementById('description');
         const attachLabelText = document.querySelector('[data-attachment-label-text]');
@@ -338,12 +341,22 @@ document.addEventListener('DOMContentLoaded', () => {
             if (serviceCategoryGroup) {
                 serviceCategoryGroup.classList.toggle('hidden', isQuestion);
             }
+            if (serviceMetadataGroup) {
+                serviceMetadataGroup.classList.toggle('hidden', isQuestion);
+            }
             if (categorySelect instanceof HTMLSelectElement) {
                 categorySelect.required = !isQuestion;
                 categorySelect.disabled = isQuestion;
             }
             if (subcategorySelect instanceof HTMLSelectElement) {
                 subcategorySelect.disabled = isQuestion;
+            }
+            if (locationInput instanceof HTMLInputElement) {
+                locationInput.disabled = isQuestion;
+            }
+            if (urgencySelect instanceof HTMLSelectElement) {
+                urgencySelect.required = !isQuestion;
+                urgencySelect.disabled = isQuestion;
             }
             updateRoutingHint();
 
@@ -418,26 +431,34 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Pop-up Tambah / Edit Data Email & Auto-Filter Kontekstual
-    const emailFilterForm = document.querySelector('form[data-email-filter-form]');
-    if (emailFilterForm instanceof HTMLFormElement) {
-        const submitEmailFilter = () => {
-            if (typeof emailFilterForm.requestSubmit === 'function') {
-                emailFilterForm.requestSubmit();
+    // Pop-up Tambah / Edit & Auto-Filter Kontekstual (Data Email & Data Website Instansi)
+    const bindAutoFilterForm = ({
+        formSelector,
+        selectSelector,
+        searchSelector,
+        clearSelector,
+        storageKey,
+    }) => {
+        const filterForm = document.querySelector(formSelector);
+        if (!(filterForm instanceof HTMLFormElement)) return;
+
+        const submitFilter = () => {
+            if (typeof filterForm.requestSubmit === 'function') {
+                filterForm.requestSubmit();
             } else {
-                emailFilterForm.submit();
+                filterForm.submit();
             }
         };
 
-        emailFilterForm.querySelectorAll('select[data-email-auto-filter]').forEach((select) => {
-            select.addEventListener('change', submitEmailFilter);
+        filterForm.querySelectorAll(selectSelector).forEach((select) => {
+            select.addEventListener('change', submitFilter);
         });
 
-        const searchInput = emailFilterForm.querySelector('input[data-email-search-input]');
-        const searchClearBtn = emailFilterForm.querySelector('[data-email-search-clear]');
+        const searchInput = filterForm.querySelector(searchSelector);
+        const searchClearBtn = filterForm.querySelector(clearSelector);
         if (searchInput instanceof HTMLInputElement) {
-            if (window.sessionStorage.getItem('talas_email_search_focus') === '1') {
-                window.sessionStorage.removeItem('talas_email_search_focus');
+            if (window.sessionStorage.getItem(storageKey) === '1') {
+                window.sessionStorage.removeItem(storageKey);
                 searchInput.focus();
                 const len = searchInput.value.length;
                 searchInput.setSelectionRange(len, len);
@@ -449,8 +470,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     window.clearTimeout(searchTimer);
                 }
                 searchTimer = window.setTimeout(() => {
-                    window.sessionStorage.setItem('talas_email_search_focus', '1');
-                    submitEmailFilter();
+                    window.sessionStorage.setItem(storageKey, '1');
+                    submitFilter();
                 }, 450);
             });
 
@@ -460,8 +481,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (searchTimer !== null) {
                         window.clearTimeout(searchTimer);
                     }
-                    window.sessionStorage.setItem('talas_email_search_focus', '1');
-                    submitEmailFilter();
+                    window.sessionStorage.setItem(storageKey, '1');
+                    submitFilter();
                 }
             });
         }
@@ -469,90 +490,195 @@ document.addEventListener('DOMContentLoaded', () => {
         if (searchClearBtn instanceof HTMLButtonElement && searchInput instanceof HTMLInputElement) {
             searchClearBtn.addEventListener('click', () => {
                 searchInput.value = '';
-                window.sessionStorage.setItem('talas_email_search_focus', '1');
-                submitEmailFilter();
+                window.sessionStorage.setItem(storageKey, '1');
+                submitFilter();
             });
         }
-    }
+    };
 
-    const emailCrudModal = document.getElementById('email-crud-modal');
-    const emailCrudForm = document.querySelector('form[data-email-crud-form]');
-    const emailCreateOpenBtn = document.querySelector('[data-email-create-open]');
-    if (emailCrudModal && emailCrudForm instanceof HTMLFormElement) {
-        const emailModalTitle = emailCrudModal.querySelector('[data-email-modal-title]');
-        const emailModalDot = emailCrudModal.querySelector('[data-email-modal-dot]');
-        const emailCloseButtons = emailCrudModal.querySelectorAll('[data-email-modal-close]');
+    const bindAdminCrudModal = ({
+        modalId,
+        formSelector,
+        openTriggerSelector,
+        closeTriggerSelector,
+        titleSelector,
+        dotSelector,
+        errorSelector,
+        fieldNames,
+        defaultCreateTitle,
+        focusFieldName,
+        onOpenCreate,
+    }) => {
+        const modal = document.getElementById(modalId);
+        const form = document.querySelector(formSelector);
+        const openBtn = document.querySelector(openTriggerSelector);
+        if (!modal || !(form instanceof HTMLFormElement)) return;
 
-        const closeEmailModal = (cancelUrl) => {
+        const modalTitle = modal.querySelector(titleSelector);
+        const modalDot = modal.querySelector(dotSelector);
+        const closeButtons = modal.querySelectorAll(closeTriggerSelector);
+
+        const closeModal = (cancelUrl) => {
             if (cancelUrl) {
                 window.location.href = cancelUrl;
                 return;
             }
-            emailCrudModal.classList.add('hidden');
-            emailCrudModal.classList.remove('flex');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         };
 
-        emailCloseButtons.forEach((btn) => {
+        closeButtons.forEach((btn) => {
             btn.addEventListener('click', () => {
-                closeEmailModal(btn.getAttribute('data-edit-cancel-url'));
+                closeModal(btn.getAttribute('data-edit-cancel-url'));
             });
         });
 
-        emailCrudModal.addEventListener('click', (event) => {
-            if (event.target === emailCrudModal) {
-                const primaryCloseBtn = emailCrudModal.querySelector('[data-email-modal-close]');
-                closeEmailModal(primaryCloseBtn?.getAttribute('data-edit-cancel-url') || null);
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) {
+                const primaryCloseBtn = modal.querySelector(closeTriggerSelector);
+                closeModal(primaryCloseBtn?.getAttribute('data-edit-cancel-url') || null);
             }
         });
 
-        if (emailCreateOpenBtn instanceof HTMLButtonElement) {
-            emailCreateOpenBtn.addEventListener('click', () => {
-                const storeAction = emailCrudForm.getAttribute('data-store-action');
+        if (openBtn instanceof HTMLButtonElement) {
+            openBtn.addEventListener('click', () => {
+                const storeAction = form.getAttribute('data-store-action');
                 if (storeAction) {
-                    emailCrudForm.setAttribute('action', storeAction);
+                    form.setAttribute('action', storeAction);
                 }
-                emailCrudForm.querySelectorAll('input[name="_method"]').forEach((el) => el.remove());
-                const editIdInput = emailCrudForm.querySelector('input[name="_edit_id"]');
+                form.querySelectorAll('input[name="_method"]').forEach((el) => el.remove());
+                const editIdInput = form.querySelector('input[name="_edit_id"]');
                 if (editIdInput instanceof HTMLInputElement) {
                     editIdInput.value = '';
                 }
-                [
-                    'id_instansi',
-                    'data_name',
-                    'data_mail',
-                    'data_nip',
-                    'data_nik',
-                    'id_golongan',
-                    'data_jab',
-                    'data_phone',
-                    'comt_maildata',
-                ].forEach((fieldName) => {
-                    const field = emailCrudForm.elements.namedItem(fieldName);
+                fieldNames.forEach((fieldName) => {
+                    const field = form.elements.namedItem(fieldName);
                     if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
-                        field.value = '';
+                        field.value = field.getAttribute('data-default-value') || '';
                     }
                 });
-                emailCrudForm.querySelectorAll('[data-email-field-error]').forEach((el) => el.remove());
-                emailCloseButtons.forEach((btn) => btn.removeAttribute('data-edit-cancel-url'));
+                form.querySelectorAll(errorSelector).forEach((el) => el.remove());
+                closeButtons.forEach((btn) => btn.removeAttribute('data-edit-cancel-url'));
 
-                if (emailModalTitle) {
-                    emailModalTitle.textContent = 'TAMBAH EMAIL';
+                if (modalTitle) {
+                    modalTitle.textContent = modalTitle.getAttribute('data-create-title') || defaultCreateTitle;
                 }
-                if (emailModalDot) {
-                    emailModalDot.classList.remove('bg-[#b45309]');
-                    emailModalDot.classList.add('bg-[#1b4332]');
+                if (modalDot) {
+                    modalDot.classList.remove('bg-[#b45309]');
+                    modalDot.classList.add('bg-[#1b4332]');
                 }
 
-                emailCrudModal.classList.remove('hidden');
-                emailCrudModal.classList.add('flex');
+                if (typeof onOpenCreate === 'function') {
+                    onOpenCreate(form);
+                }
 
-                const instansiField = emailCrudForm.elements.namedItem('id_instansi');
-                if (instansiField instanceof HTMLElement) {
-                    instansiField.focus();
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+
+                const firstField = form.elements.namedItem(focusFieldName);
+                if (firstField instanceof HTMLElement) {
+                    firstField.focus();
                 }
             });
         }
+    };
+
+    bindAutoFilterForm({
+        formSelector: 'form[data-email-filter-form]',
+        selectSelector: 'select[data-email-auto-filter]',
+        searchSelector: 'input[data-email-search-input]',
+        clearSelector: '[data-email-search-clear]',
+        storageKey: 'talas_email_search_focus',
+    });
+
+    bindAdminCrudModal({
+        modalId: 'email-crud-modal',
+        formSelector: 'form[data-email-crud-form]',
+        openTriggerSelector: '[data-email-create-open]',
+        closeTriggerSelector: '[data-email-modal-close]',
+        titleSelector: '[data-email-modal-title]',
+        dotSelector: '[data-email-modal-dot]',
+        errorSelector: '[data-email-field-error]',
+        fieldNames: [
+            'id_instansi',
+            'data_name',
+            'data_mail',
+            'data_nip',
+            'data_nik',
+            'id_golongan',
+            'data_jab',
+            'data_phone',
+            'comt_maildata',
+        ],
+        defaultCreateTitle: 'TAMBAH EMAIL',
+        focusFieldName: 'id_instansi',
+    });
+
+    const websiteKecSelect = document.getElementById('website-form-kecamatan');
+    const websiteKelSelect = document.getElementById('website-form-kelurahan');
+    const syncWebsiteKelurahanOptions = (preserveSelection = true) => {
+        if (!(websiteKecSelect instanceof HTMLSelectElement) || !(websiteKelSelect instanceof HTMLSelectElement)) {
+            return;
+        }
+        const selectedKec = websiteKecSelect.value;
+        const currentKel = preserveSelection ? websiteKelSelect.value : '';
+        Array.from(websiteKelSelect.options).forEach((option, index) => {
+            if (index === 0) {
+                option.hidden = false;
+                return;
+            }
+            const optKec = option.getAttribute('data-kec-id') || '';
+            const matches = !selectedKec || optKec === selectedKec;
+            option.hidden = !matches;
+            option.disabled = !matches;
+        });
+        const selectedOption = websiteKelSelect.options[websiteKelSelect.selectedIndex];
+        if (!currentKel || (selectedOption && selectedOption.disabled)) {
+            websiteKelSelect.value = '';
+        }
+    };
+    if (websiteKecSelect && websiteKelSelect) {
+        websiteKecSelect.addEventListener('change', () => syncWebsiteKelurahanOptions(false));
+        syncWebsiteKelurahanOptions(true);
     }
+
+    bindAutoFilterForm({
+        formSelector: 'form[data-website-filter-form]',
+        selectSelector: 'select[data-website-auto-filter]',
+        searchSelector: 'input[data-website-search-input]',
+        clearSelector: '[data-website-search-clear]',
+        storageKey: 'talas_website_search_focus',
+    });
+
+    bindAdminCrudModal({
+        modalId: 'website-crud-modal',
+        formSelector: 'form[data-website-crud-form]',
+        openTriggerSelector: '[data-website-create-open]',
+        closeTriggerSelector: '[data-website-modal-close]',
+        titleSelector: '[data-website-modal-title]',
+        dotSelector: '[data-website-modal-dot]',
+        errorSelector: '[data-website-field-error]',
+        fieldNames: [
+            'name_instansi',
+            'comt_instansi',
+            'opd_web',
+            'idx_kec',
+            'idx_kel',
+            'opd_webnote',
+            'opd_oprnama',
+            'opd_oprjab',
+            'opd_oprtelp',
+            'reg_thn',
+            'web_form',
+            'jum_konten',
+            'jum_inovasi',
+            'last_update',
+            'portal_password',
+        ],
+        defaultCreateTitle: 'TAMBAH WEBSITE INSTANSI',
+        focusFieldName: 'name_instansi',
+        onOpenCreate: () => syncWebsiteKelurahanOptions(false),
+    });
 
     document.querySelectorAll('form[data-confirm-submit]').forEach((form) => {
         form.addEventListener('submit', (event) => {

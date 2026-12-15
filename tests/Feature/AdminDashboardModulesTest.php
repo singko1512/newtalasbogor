@@ -9,6 +9,7 @@ use Database\Seeders\TalasHelpdeskSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -337,6 +338,161 @@ class AdminDashboardModulesTest extends TestCase
 
         $this->assertSame(0, (int) DB::table('app_md_maildata')->where('id_maildata', 50)->value('flag_del'));
         $this->assertDatabaseMissing('app_md_maildata', ['data_mail' => 'unauthorized@bogorkab.go.id']);
+    }
+
+    public function test_staff_can_create_edit_update_and_delete_website_instansi_per_category(): void
+    {
+        $this->seedLegacyAdminTables();
+        $petugas = User::query()->where('name', 'INFRASTRUKTUR TEKNOLOGI')->firstOrFail();
+
+        $this->actingAs($petugas, 'staff');
+
+        // 1. Website Dinas: tombol + Tambah Website tampil di baris filter, tanpa Jalankan Query/Reset, dan tanpa field Data Email
+        $dinasPage = $this->get(route('staff.websites.category', 'dinas'));
+        $dinasPage->assertOk();
+        $dinasPage->assertSee('+ Tambah Website');
+        $dinasPage->assertDontSee('Jalankan Query');
+        $dinasPage->assertDontSee('>Reset</a>', false);
+        $dinasPage->assertSee('fixed inset-0 z-50 hidden', false);
+        $dinasPage->assertSee('TAMBAH WEBSITE DINAS');
+        $dinasPage->assertSee('Jumlah Konten');
+        $dinasPage->assertDontSee('Golongan');
+        $dinasPage->assertDontSee('Nama</label>', false);
+
+        // 1b. Ringkasan 5 KPI mengikuti filter aktif (domain_status=belum hanya menyisakan DINAS BARU TANPA DOMAIN)
+        $filteredEmpty = $this->get(route('staff.websites.category', ['kategori' => 'dinas', 'domain_status' => 'belum']));
+        $filteredEmpty->assertOk();
+        $filteredEmpty->assertViewHas('dataset', function (array $dataset): bool {
+            return $dataset['summary']['total'] === 1
+                && $dataset['summary']['with_domain'] === 0
+                && $dataset['summary']['without_domain'] === 1
+                && $dataset['summary']['total_konten'] === 0;
+        });
+
+        // 2. Create Website Dinas (POST /staff/websites/dinas) + pertahankan filter
+        $storeDinas = $this->post(route('staff.websites.store', 'dinas'), [
+            '_filter_domain_status' => 'terdaftar',
+            'name_instansi' => 'DINSOS UJI',
+            'comt_instansi' => 'Dinas Sosial Kabupaten Bogor',
+            'opd_web' => 'https://dinsos.bogorkab.go.id/',
+            'opd_oprnama' => 'Ahmad Fauzi',
+            'opd_oprjab' => 'Pranata Komputer',
+            'opd_oprtelp' => '081277778888',
+            'opd_webnote' => 'Aktif beroperasi',
+            'jum_konten' => 45,
+            'jum_inovasi' => 3,
+            'last_update' => '2026-12-10',
+            'portal_password' => 'dinsos-secret',
+        ]);
+        $storeDinas->assertRedirect(route('staff.websites.category', ['kategori' => 'dinas', 'domain_status' => 'terdaftar']));
+        $storeDinas->assertSessionHas('success');
+
+        $createdDinas = DB::table('app_md_instansi')->where('name_instansi', 'DINSOS UJI')->first();
+        $this->assertNotNull($createdDinas);
+        $this->assertSame(8, (int) $createdDinas->id_instansi);
+        $this->assertSame('SKPD', $createdDinas->type_instansi);
+        $this->assertSame('dinsos.bogorkab.go.id', $createdDinas->opd_web);
+        $this->assertSame(45, (int) $createdDinas->jum_konten);
+        $this->assertSame(3, (int) $createdDinas->jum_inovasi);
+        $this->assertSame(0, (int) $createdDinas->flag_del);
+        $originalHash = (string) $createdDinas->str_pswd_hsh;
+        $this->assertTrue(Hash::check('dinsos-secret', $originalHash));
+
+        // 3. Edit view (?edit=8) membuka modal & tidak membocorkan password hash
+        $editDinas = $this->get(route('staff.websites.category', ['kategori' => 'dinas', 'edit' => 8]));
+        $editDinas->assertOk();
+        $editDinas->assertSee('fixed inset-0 z-50 flex', false);
+        $editDinas->assertSee('EDIT WEBSITE DINAS');
+        $editDinas->assertSee('DINSOS UJI');
+        $editDinas->assertDontSee($originalHash);
+
+        // 4. Update tanpa mengisi portal_password menjaga hash login lama tetap utuh
+        $updateDinas = $this->put(route('staff.websites.update', ['kategori' => 'dinas', 'instansiId' => 8]), [
+            'name_instansi' => 'DINSOS UJI V2',
+            'comt_instansi' => 'Dinas Sosial Pemkab Bogor',
+            'opd_web' => 'dinsos-v2.bogorkab.go.id',
+            'opd_oprnama' => 'Ahmad Fauzi',
+            'opd_oprjab' => 'Analis Sistem',
+            'opd_oprtelp' => '081200009999',
+            'opd_webnote' => 'Domain baru aktif',
+            'jum_konten' => 60,
+            'jum_inovasi' => 4,
+            'portal_password' => '',
+        ]);
+        $updateDinas->assertRedirect(route('staff.websites.category', 'dinas'));
+
+        $updatedDinas = DB::table('app_md_instansi')->where('id_instansi', 8)->first();
+        $this->assertNotNull($updatedDinas);
+        $this->assertSame('DINSOS UJI V2', $updatedDinas->name_instansi);
+        $this->assertSame('dinsos-v2.bogorkab.go.id', $updatedDinas->opd_web);
+        $this->assertSame(60, (int) $updatedDinas->jum_konten);
+        $this->assertSame($originalHash, $updatedDinas->str_pswd_hsh);
+
+        // 5. Soft delete Website Dinas (flag_del = 1)
+        $deleteDinas = $this->delete(route('staff.websites.destroy', ['kategori' => 'dinas', 'instansiId' => 8]));
+        $deleteDinas->assertRedirect(route('staff.websites.category', 'dinas'));
+        $this->assertSame(1, (int) DB::table('app_md_instansi')->where('id_instansi', 8)->value('flag_del'));
+
+        // 6. Website Desa: menampilkan field Kecamatan/Desa + Tahun Registrasi & Platform (tanpa field form Jumlah Konten) + sinkronisasi app_dat_webdesa
+        $desaPage = $this->get(route('staff.websites.category', 'desa'));
+        $desaPage->assertOk();
+        $desaPage->assertSee('TAMBAH WEBSITE DESA');
+        $desaPage->assertSee('Tahun Registrasi');
+        $desaPage->assertSee('Platform Website');
+        $desaPage->assertSee('id="website-form-regthn"', false);
+        $desaPage->assertDontSee('id="website-form-konten"', false);
+
+        DB::table('app_md_kel')->insert(['id_kel' => 21, 'id_kec' => 10, 'name_kel' => 'CIPEUJEUH']);
+        $storeDesa = $this->post(route('staff.websites.store', 'desa'), [
+            'name_instansi' => 'DESA CIPEUJEUH UJI',
+            'opd_web' => 'cipeujeuh-uji.desa.id',
+            'idx_kec' => 10,
+            'idx_kel' => 21,
+            'opd_oprnama' => 'Operator Desa',
+            'reg_thn' => 2026,
+            'web_form' => 'SIDEKA-NG',
+        ]);
+        $storeDesa->assertRedirect(route('staff.websites.category', 'desa'));
+
+        $this->assertDatabaseHas('app_md_instansi', [
+            'name_instansi' => 'DESA CIPEUJEUH UJI',
+            'type_instansi' => 'DESA',
+            'opd_web' => 'cipeujeuh-uji.desa.id',
+            'idx_kec' => 10,
+            'idx_kel' => 21,
+            'flag_del' => 0,
+        ]);
+        $this->assertDatabaseHas('app_dat_webdesa', [
+            'id_kec' => 10,
+            'id_kel' => 21,
+            'web_addr' => 'cipeujeuh-uji.desa.id',
+            'reg_thn' => 2026,
+            'web_form' => 'SIDEKA-NG',
+        ]);
+    }
+
+    public function test_non_staff_cannot_mutate_website_instansi(): void
+    {
+        $this->seedLegacyAdminTables();
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+
+        $payload = [
+            'name_instansi' => 'DISKOMINFO PALSU',
+            'opd_web' => 'palsu.bogorkab.go.id',
+        ];
+
+        $this->actingAs($operator, 'pegawai');
+        $this->post(route('staff.websites.store', 'dinas'), $payload)->assertRedirect(route('login'));
+        $this->put(route('staff.websites.update', ['kategori' => 'dinas', 'instansiId' => 2]), $payload)->assertRedirect(route('login'));
+        $this->delete(route('staff.websites.destroy', ['kategori' => 'dinas', 'instansiId' => 2]))->assertRedirect(route('login'));
+
+        $this->actingAs($operator, 'web');
+        $this->post(route('staff.websites.store', 'dinas'), $payload)->assertForbidden();
+        $this->put(route('staff.websites.update', ['kategori' => 'dinas', 'instansiId' => 2]), $payload)->assertForbidden();
+        $this->delete(route('staff.websites.destroy', ['kategori' => 'dinas', 'instansiId' => 2]))->assertForbidden();
+
+        $this->assertSame(0, (int) DB::table('app_md_instansi')->where('id_instansi', 2)->value('flag_del'));
+        $this->assertDatabaseMissing('app_md_instansi', ['name_instansi' => 'DISKOMINFO PALSU']);
     }
 
     private function seedLegacyAdminTables(): void

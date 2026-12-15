@@ -35,12 +35,15 @@ class StoreTicketRequest extends FormRequest
                 'exists:departments,id',
             ],
             'location_detail' => ['nullable', 'string', 'max:255'],
-            'urgency' => ['required', Rule::in([
-                Ticket::PRIORITY_LOW,
-                Ticket::PRIORITY_MEDIUM,
-                Ticket::PRIORITY_HIGH,
-                Ticket::PRIORITY_CRITICAL,
-            ])],
+            'urgency' => [
+                $isServiceRequest ? 'required' : 'nullable',
+                Rule::in([
+                    Ticket::PRIORITY_LOW,
+                    Ticket::PRIORITY_MEDIUM,
+                    Ticket::PRIORITY_HIGH,
+                    Ticket::PRIORITY_CRITICAL,
+                ]),
+            ],
             'description' => ['required', 'string', 'min:15', 'max:5000'],
             'attachments' => $isServiceRequest
                 ? ['required', 'array', 'min:1', 'max:5']

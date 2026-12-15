@@ -99,6 +99,17 @@ Route::prefix('staff')
         Route::get('/websites/{kategori}', [WebsiteController::class, 'category'])
             ->where('kategori', 'kabupaten|dinas|kecamatan|kelurahan|desa|lainnya')
             ->name('websites.category');
+        Route::post('/websites/{kategori}', [WebsiteController::class, 'store'])
+            ->where('kategori', 'kabupaten|dinas|kecamatan|kelurahan|desa|lainnya')
+            ->name('websites.store');
+        Route::put('/websites/{kategori}/{instansiId}', [WebsiteController::class, 'update'])
+            ->where('kategori', 'kabupaten|dinas|kecamatan|kelurahan|desa|lainnya')
+            ->whereNumber('instansiId')
+            ->name('websites.update');
+        Route::delete('/websites/{kategori}/{instansiId}', [WebsiteController::class, 'destroy'])
+            ->where('kategori', 'kabupaten|dinas|kecamatan|kelurahan|desa|lainnya')
+            ->whereNumber('instansiId')
+            ->name('websites.destroy');
 
         Route::get('/emails', [EmailController::class, 'index'])->name('emails.index');
         Route::post('/emails', [EmailController::class, 'store'])->name('emails.store');

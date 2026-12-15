@@ -10,6 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use stdClass;
 
@@ -626,7 +627,9 @@ class AdminDatabaseService
      *         total_inovasi: int
      *     },
      *     kecamatan_options: array<int, array{id: int, name: string}>,
-     *     tahun_options: array<int, int>
+     *     tahun_options: array<int, int>,
+     *     form_kecamatan_options: array<int, array{id: int, name: string}>,
+     *     form_kelurahan_options: array<int, array{id: int, id_kec: int, name: string}>
      * }
      */
     public function queryWebsiteInstansi(string $categorySlug, array $filters = []): array
@@ -648,19 +651,48 @@ class AdminDatabaseService
                 ],
                 'kecamatan_options' => [],
                 'tahun_options' => [],
+                'form_kecamatan_options' => [],
+                'form_kelurahan_options' => [],
             ];
         }
 
         $isDesa = $categoryMeta['type'] === 'DESA';
+        $isKelurahan = $categoryMeta['type'] === 'KELURAHAN';
+        $isWilayah = $isDesa || $isKelurahan;
         $hasWebDesa = $isDesa && $this->hasTable('app_dat_webdesa');
         $hasKec = $this->hasTable('app_md_kec');
-        $hasKel = $isDesa && $this->hasTable('app_md_kel');
+        $hasKel = $isWilayah && $this->hasTable('app_md_kel');
 
-        $statsRows = DB::table('app_md_instansi as i')
-            ->select(['i.opd_web', 'i.jum_konten', 'i.jum_inovasi'])
-            ->where('i.flag_del', 0)
-            ->where('i.type_instansi', $categoryMeta['type'])
-            ->get();
+        $buildBaseQuery = function () use ($categoryMeta, $hasWebDesa, $hasKec, $hasKel): Builder {
+            $q = DB::table('app_md_instansi as i')
+                ->where('i.flag_del', 0)
+                ->where('i.type_instansi', $categoryMeta['type']);
+
+            if ($hasWebDesa) {
+                $q->leftJoin('app_dat_webdesa as wd', function ($join): void {
+                    $join->on('wd.id_kec', '=', 'i.idx_kec')
+                        ->on('wd.id_kel', '=', 'i.idx_kel')
+                        ->where('wd.flag_del', '=', 0);
+                });
+            }
+            if ($hasKec) {
+                $q->leftJoin('app_md_kec as kec', 'kec.id_kec', '=', 'i.idx_kec');
+            }
+            if ($hasKel) {
+                $q->leftJoin('app_md_kel as kel', 'kel.id_kel', '=', 'i.idx_kel');
+            }
+
+            return $q;
+        };
+
+        $summaryQuery = $buildBaseQuery();
+        $this->applyWebsiteInstansiFilters($summaryQuery, $isDesa, $filters, $hasKec, $hasKel, $hasWebDesa);
+        $statsRows = $summaryQuery->get([
+            'i.opd_web',
+            'i.jum_konten',
+            'i.jum_inovasi',
+            $hasWebDesa ? 'wd.web_addr' : DB::raw('NULL as web_addr'),
+        ]);
 
         $summary = [
             'total' => $statsRows->count(),
@@ -671,7 +703,11 @@ class AdminDatabaseService
         ];
 
         foreach ($statsRows as $item) {
-            if ($this->normalizeDomain($item->opd_web) !== '') {
+            $domain = $this->normalizeDomain($item->opd_web);
+            if ($domain === '' && $isDesa) {
+                $domain = $this->normalizeDomain($item->web_addr ?? null);
+            }
+            if ($domain !== '') {
                 $summary['with_domain']++;
             } else {
                 $summary['without_domain']++;
@@ -680,24 +716,7 @@ class AdminDatabaseService
             $summary['total_inovasi'] += max(0, (int) ($item->jum_inovasi ?? 0));
         }
 
-        $query = DB::table('app_md_instansi as i')
-            ->where('i.flag_del', 0)
-            ->where('i.type_instansi', $categoryMeta['type']);
-
-        if ($hasWebDesa) {
-            $query->leftJoin('app_dat_webdesa as wd', function ($join): void {
-                $join->on('wd.id_kec', '=', 'i.idx_kec')
-                    ->on('wd.id_kel', '=', 'i.idx_kel')
-                    ->where('wd.flag_del', '=', 0);
-            });
-        }
-        if ($hasKec) {
-            $query->leftJoin('app_md_kec as kec', 'kec.id_kec', '=', 'i.idx_kec');
-        }
-        if ($hasKel) {
-            $query->leftJoin('app_md_kel as kel', 'kel.id_kel', '=', 'i.idx_kel');
-        }
-
+        $query = $buildBaseQuery();
         $query->select([
             'i.id_instansi',
             'i.name_instansi',
@@ -721,70 +740,7 @@ class AdminDatabaseService
             $hasWebDesa ? 'wd.web_form' : DB::raw('NULL as web_form'),
         ]);
 
-        $search = trim((string) ($filters['search'] ?? ''));
-        if ($search !== '') {
-            $term = '%'.$search.'%';
-            $query->where(function (Builder $sub) use ($term, $hasKec, $hasKel, $hasWebDesa): void {
-                $sub->where('i.name_instansi', 'like', $term)
-                    ->orWhere('i.opd_web', 'like', $term)
-                    ->orWhere('i.opd_oprnama', 'like', $term)
-                    ->orWhere('i.opd_oprjab', 'like', $term)
-                    ->orWhere('i.opd_oprtelp', 'like', $term)
-                    ->orWhere('i.comt_instansi', 'like', $term);
-                if ($hasKec) {
-                    $sub->orWhere('kec.name_kec', 'like', $term);
-                }
-                if ($hasKel) {
-                    $sub->orWhere('kel.name_kel', 'like', $term);
-                }
-                if ($hasWebDesa) {
-                    $sub->orWhere('wd.web_addr', 'like', $term);
-                }
-            });
-        }
-
-        $domainStatus = trim((string) ($filters['domain_status'] ?? ''));
-        if ($domainStatus === 'terdaftar') {
-            $query->where(function (Builder $sub) use ($hasWebDesa): void {
-                $sub->where(function (Builder $opd): void {
-                    $opd->whereNotNull('i.opd_web')
-                        ->whereRaw("TRIM(i.opd_web) != ''")
-                        ->whereRaw("TRIM(i.opd_web) != '-'");
-                });
-                if ($hasWebDesa) {
-                    $sub->orWhere(function (Builder $wd): void {
-                        $wd->whereNotNull('wd.web_addr')
-                            ->whereRaw("TRIM(wd.web_addr) != ''")
-                            ->whereRaw("TRIM(wd.web_addr) != '-'");
-                    });
-                }
-            });
-        } elseif ($domainStatus === 'belum') {
-            $query->where(function (Builder $sub): void {
-                $sub->whereNull('i.opd_web')
-                    ->orWhereRaw("TRIM(i.opd_web) = ''")
-                    ->orWhereRaw("TRIM(i.opd_web) = '-'");
-            });
-            if ($hasWebDesa) {
-                $query->where(function (Builder $wd): void {
-                    $wd->whereNull('wd.web_addr')
-                        ->orWhereRaw("TRIM(wd.web_addr) = ''")
-                        ->orWhereRaw("TRIM(wd.web_addr) = '-'");
-                });
-            }
-        }
-
-        if ($isDesa) {
-            $kecId = (int) ($filters['kecamatan_id'] ?? 0);
-            if ($kecId > 0) {
-                $query->where('i.idx_kec', $kecId);
-            }
-
-            $regThn = (int) ($filters['reg_thn'] ?? 0);
-            if ($hasWebDesa && $regThn > 0) {
-                $query->where('wd.reg_thn', $regThn);
-            }
-        }
+        $this->applyWebsiteInstansiFilters($query, $isDesa, $filters, $hasKec, $hasKel, $hasWebDesa);
 
         $sort = trim((string) ($filters['sort'] ?? 'name_asc'));
         if ($sort === 'konten_desc') {
@@ -858,6 +814,57 @@ class AdminDatabaseService
                 ->all();
         }
 
+        $formKecamatanOptions = [];
+        $formKelurahanOptions = [];
+        if ($isWilayah && $hasKec) {
+            $bogorKecIds = DB::table('app_md_instansi')
+                ->where('flag_del', 0)
+                ->whereIn('type_instansi', ['DESA', 'KELURAHAN'])
+                ->where('idx_kec', '>', 0)
+                ->distinct()
+                ->pluck('idx_kec')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all();
+
+            $formKecQuery = DB::table('app_md_kec');
+            if (Schema::hasColumn('app_md_kec', 'flag_del')) {
+                $formKecQuery->where('flag_del', 0);
+            }
+            if (Schema::hasColumn('app_md_kec', 'id_kab')) {
+                $formKecQuery->where('id_kab', 158);
+            } elseif ($bogorKecIds !== []) {
+                $formKecQuery->whereIn('id_kec', $bogorKecIds);
+            }
+
+            $formKecamatanOptions = $formKecQuery
+                ->orderBy('name_kec')
+                ->get(['id_kec', 'name_kec'])
+                ->map(fn (stdClass $row): array => [
+                    'id' => (int) $row->id_kec,
+                    'name' => trim((string) $row->name_kec),
+                ])
+                ->all();
+
+            if ($hasKel && $formKecamatanOptions !== []) {
+                $allowedKecIds = array_column($formKecamatanOptions, 'id');
+                $formKelQuery = DB::table('app_md_kel')
+                    ->whereIn('id_kec', $allowedKecIds);
+                if (Schema::hasColumn('app_md_kel', 'flag_del')) {
+                    $formKelQuery->where('flag_del', 0);
+                }
+
+                $formKelurahanOptions = $formKelQuery
+                    ->orderBy('name_kel')
+                    ->get(['id_kel', 'id_kec', 'name_kel'])
+                    ->map(fn (stdClass $row): array => [
+                        'id' => (int) $row->id_kel,
+                        'id_kec' => (int) $row->id_kec,
+                        'name' => trim((string) $row->name_kel),
+                    ])
+                    ->all();
+            }
+        }
+
         return [
             'available' => true,
             'category' => $categoryMeta,
@@ -865,7 +872,408 @@ class AdminDatabaseService
             'summary' => $summary,
             'kecamatan_options' => $kecamatanOptions,
             'tahun_options' => $tahunOptions,
+            'form_kecamatan_options' => $formKecamatanOptions,
+            'form_kelurahan_options' => $formKelurahanOptions,
         ];
+    }
+
+    /**
+     * Terapkan filter pencarian, status domain, kecamatan, dan tahun registrasi pada query Website Instansi.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyWebsiteInstansiFilters(
+        Builder $query,
+        bool $isDesa,
+        array $filters,
+        bool $hasKec,
+        bool $hasKel,
+        bool $hasWebDesa
+    ): void {
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(function (Builder $sub) use ($term, $hasKec, $hasKel, $hasWebDesa): void {
+                $sub->where('i.name_instansi', 'like', $term)
+                    ->orWhere('i.opd_web', 'like', $term)
+                    ->orWhere('i.opd_oprnama', 'like', $term)
+                    ->orWhere('i.opd_oprjab', 'like', $term)
+                    ->orWhere('i.opd_oprtelp', 'like', $term)
+                    ->orWhere('i.comt_instansi', 'like', $term);
+                if ($hasKec) {
+                    $sub->orWhere('kec.name_kec', 'like', $term);
+                }
+                if ($hasKel) {
+                    $sub->orWhere('kel.name_kel', 'like', $term);
+                }
+                if ($hasWebDesa) {
+                    $sub->orWhere('wd.web_addr', 'like', $term);
+                }
+            });
+        }
+
+        $domainStatus = trim((string) ($filters['domain_status'] ?? ''));
+        if ($domainStatus === 'terdaftar') {
+            $query->where(function (Builder $sub) use ($hasWebDesa): void {
+                $sub->where(function (Builder $opd): void {
+                    $opd->whereNotNull('i.opd_web')
+                        ->whereRaw("TRIM(i.opd_web) != ''")
+                        ->whereRaw("TRIM(i.opd_web) != '-'");
+                });
+                if ($hasWebDesa) {
+                    $sub->orWhere(function (Builder $wd): void {
+                        $wd->whereNotNull('wd.web_addr')
+                            ->whereRaw("TRIM(wd.web_addr) != ''")
+                            ->whereRaw("TRIM(wd.web_addr) != '-'");
+                    });
+                }
+            });
+        } elseif ($domainStatus === 'belum') {
+            $query->where(function (Builder $sub): void {
+                $sub->whereNull('i.opd_web')
+                    ->orWhereRaw("TRIM(i.opd_web) = ''")
+                    ->orWhereRaw("TRIM(i.opd_web) = '-'");
+            });
+            if ($hasWebDesa) {
+                $query->where(function (Builder $wd): void {
+                    $wd->whereNull('wd.web_addr')
+                        ->orWhereRaw("TRIM(wd.web_addr) = ''")
+                        ->orWhereRaw("TRIM(wd.web_addr) = '-'");
+                });
+            }
+        }
+
+        if ($isDesa) {
+            $kecId = (int) ($filters['kecamatan_id'] ?? 0);
+            if ($kecId > 0) {
+                $query->where('i.idx_kec', $kecId);
+            }
+
+            $regThn = (int) ($filters['reg_thn'] ?? 0);
+            if ($hasWebDesa && $regThn > 0) {
+                $query->where('wd.reg_thn', $regThn);
+            }
+        }
+    }
+
+    /**
+     * Ambil satu data Website Instansi aktif untuk mode edit sesuai kategori tab.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findWebsiteInstansiForEdit(string $categorySlug, int $id): ?array
+    {
+        $categoryMeta = self::WEBSITE_CATEGORIES[$categorySlug] ?? null;
+        if ($categoryMeta === null || ! $this->hasTable('app_md_instansi') || $id <= 0) {
+            return null;
+        }
+
+        $isDesa = $categoryMeta['type'] === 'DESA';
+        $hasWebDesa = $isDesa && $this->hasTable('app_dat_webdesa');
+
+        $query = DB::table('app_md_instansi as i')
+            ->where('i.id_instansi', $id)
+            ->where('i.type_instansi', $categoryMeta['type'])
+            ->where('i.flag_del', 0);
+
+        if ($hasWebDesa) {
+            $query->leftJoin('app_dat_webdesa as wd', function ($join): void {
+                $join->on('wd.id_kec', '=', 'i.idx_kec')
+                    ->on('wd.id_kel', '=', 'i.idx_kel')
+                    ->where('wd.flag_del', '=', 0);
+            });
+        }
+
+        $row = $query->first([
+            'i.id_instansi',
+            'i.name_instansi',
+            'i.comt_instansi',
+            'i.type_instansi',
+            'i.opd_web',
+            'i.opd_oprnama',
+            'i.opd_oprjab',
+            'i.opd_oprtelp',
+            'i.opd_webnote',
+            'i.idx_kec',
+            'i.idx_kel',
+            'i.jum_konten',
+            'i.jum_inovasi',
+            'i.last_update',
+            $hasWebDesa ? 'wd.web_addr' : DB::raw('NULL as web_addr'),
+            $hasWebDesa ? 'wd.reg_thn' : DB::raw('NULL as reg_thn'),
+            $hasWebDesa ? 'wd.web_form' : DB::raw('NULL as web_form'),
+        ]);
+
+        if (! $row) {
+            return null;
+        }
+
+        $domain = $this->normalizeDomain($row->opd_web);
+        if ($domain === '' && $isDesa) {
+            $domain = $this->normalizeDomain($row->web_addr ?? null);
+        }
+
+        $lastUpdateValue = '';
+        $rawLastUpdate = trim((string) ($row->last_update ?? ''));
+        if ($rawLastUpdate !== '' && ! str_starts_with($rawLastUpdate, '0000-00-00')) {
+            try {
+                $lastUpdateValue = Carbon::parse($rawLastUpdate)->format('Y-m-d');
+            } catch (\Throwable) {
+                $lastUpdateValue = '';
+            }
+        }
+
+        return [
+            'id' => (int) $row->id_instansi,
+            'type' => strtoupper(trim((string) $row->type_instansi)),
+            'name_instansi' => $this->editableValue($row->name_instansi),
+            'comt_instansi' => $this->editableValue($row->comt_instansi),
+            'opd_web' => $domain,
+            'opd_oprnama' => $this->editableValue($row->opd_oprnama),
+            'opd_oprjab' => $this->editableValue($row->opd_oprjab),
+            'opd_oprtelp' => $this->editableValue($row->opd_oprtelp),
+            'opd_webnote' => $this->editableValue($row->opd_webnote),
+            'idx_kec' => (int) ($row->idx_kec ?? 0),
+            'idx_kel' => (int) ($row->idx_kel ?? 0),
+            'jum_konten' => max(0, (int) ($row->jum_konten ?? 0)),
+            'jum_inovasi' => max(0, (int) ($row->jum_inovasi ?? 0)),
+            'last_update' => $lastUpdateValue,
+            'reg_thn' => (int) ($row->reg_thn ?? 0) > 0 ? (string) ((int) $row->reg_thn) : '',
+            'web_form' => $this->editableValue($row->web_form),
+        ];
+    }
+
+    /**
+     * Tambah data Website Instansi baru pada tabel app_md_instansi (+ app_dat_webdesa untuk DESA bila tersedia).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createWebsiteInstansi(string $categorySlug, array $data, int|string|null $userId = null): int
+    {
+        $categoryMeta = self::WEBSITE_CATEGORIES[$categorySlug] ?? self::WEBSITE_CATEGORIES['kabupaten'];
+
+        return DB::transaction(function () use ($categoryMeta, $data, $userId): int {
+            $nextId = ((int) DB::table('app_md_instansi')->max('id_instansi')) + 1;
+            $payload = $this->buildWebsitePersistencePayload($categoryMeta['type'], $data, $userId, true);
+            $payload['id_instansi'] = $nextId;
+            $payload['flag_del'] = 0;
+
+            DB::table('app_md_instansi')->insert($payload);
+
+            if ($categoryMeta['type'] === 'DESA') {
+                $this->syncDesaWebRegistration($payload, $data, $userId);
+            }
+
+            return $nextId;
+        });
+    }
+
+    /**
+     * Perbarui data Website Instansi aktif pada tabel app_md_instansi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateWebsiteInstansi(string $categorySlug, int $id, array $data, int|string|null $userId = null): bool
+    {
+        $categoryMeta = self::WEBSITE_CATEGORIES[$categorySlug] ?? null;
+        if ($categoryMeta === null) {
+            return false;
+        }
+
+        $exists = DB::table('app_md_instansi')
+            ->where('id_instansi', $id)
+            ->where('type_instansi', $categoryMeta['type'])
+            ->where('flag_del', 0)
+            ->exists();
+
+        if (! $exists) {
+            return false;
+        }
+
+        DB::transaction(function () use ($categoryMeta, $id, $data, $userId): void {
+            $payload = $this->buildWebsitePersistencePayload($categoryMeta['type'], $data, $userId, false);
+
+            DB::table('app_md_instansi')
+                ->where('id_instansi', $id)
+                ->where('type_instansi', $categoryMeta['type'])
+                ->where('flag_del', 0)
+                ->update($payload);
+
+            if ($categoryMeta['type'] === 'DESA') {
+                $this->syncDesaWebRegistration($payload, $data, $userId);
+            }
+        });
+
+        return true;
+    }
+
+    /**
+     * Hapus (soft-delete flag_del = 1) data Website Instansi pada tabel app_md_instansi.
+     */
+    public function deleteWebsiteInstansi(string $categorySlug, int $id, int|string|null $userId = null): bool
+    {
+        $categoryMeta = self::WEBSITE_CATEGORIES[$categorySlug] ?? null;
+        if ($categoryMeta === null) {
+            return false;
+        }
+
+        $exists = DB::table('app_md_instansi')
+            ->where('id_instansi', $id)
+            ->where('type_instansi', $categoryMeta['type'])
+            ->where('flag_del', 0)
+            ->exists();
+
+        if (! $exists) {
+            return false;
+        }
+
+        $updateData = ['flag_del' => 1];
+        if (Schema::hasColumn('app_md_instansi', 'id_user')) {
+            $updateData['id_user'] = (string) ($userId ?? 1);
+        }
+
+        DB::table('app_md_instansi')
+            ->where('id_instansi', $id)
+            ->where('type_instansi', $categoryMeta['type'])
+            ->where('flag_del', 0)
+            ->update($updateData);
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function buildWebsitePersistencePayload(string $typeInstansi, array $data, int|string|null $userId, bool $isCreate): array
+    {
+        $isWilayah = in_array($typeInstansi, ['DESA', 'KELURAHAN'], true);
+        $isDesa = $typeInstansi === 'DESA';
+        $nameInstansi = trim((string) ($data['name_instansi'] ?? ''));
+        $fullName = trim((string) ($data['comt_instansi'] ?? ''));
+        $domain = $this->normalizeDomain($data['opd_web'] ?? '');
+
+        $payload = [
+            'name_instansi' => $nameInstansi,
+            'comt_instansi' => $fullName !== '' ? $fullName : $nameInstansi,
+            'type_instansi' => $typeInstansi,
+            'opd_web' => $domain,
+            'opd_oprnama' => $this->normalizeNotNullField($data['opd_oprnama'] ?? null),
+            'opd_oprjab' => $this->normalizeNotNullField($data['opd_oprjab'] ?? null),
+            'opd_oprtelp' => $this->normalizeNotNullField($data['opd_oprtelp'] ?? null),
+            'opd_webnote' => $this->normalizeNotNullField($data['opd_webnote'] ?? null),
+            'idx_kec' => $isWilayah ? max(0, (int) ($data['idx_kec'] ?? 0)) : 0,
+            'idx_kel' => $isWilayah ? max(0, (int) ($data['idx_kel'] ?? 0)) : 0,
+            'jum_konten' => $isDesa ? 0 : max(0, (int) ($data['jum_konten'] ?? 0)),
+            'jum_inovasi' => $isDesa ? 0 : max(0, (int) ($data['jum_inovasi'] ?? 0)),
+        ];
+
+        $rawLastUpdate = trim((string) ($data['last_update'] ?? ''));
+        if (! $isDesa) {
+            if ($rawLastUpdate !== '') {
+                try {
+                    $payload['last_update'] = Carbon::parse($rawLastUpdate)->format('Y-m-d 00:00:00');
+                } catch (\Throwable) {
+                    $payload['last_update'] = now()->format('Y-m-d H:i:s');
+                }
+            } elseif ($isCreate || $domain !== '') {
+                $payload['last_update'] = now()->format('Y-m-d H:i:s');
+            }
+        }
+
+        $plainPassword = trim((string) ($data['portal_password'] ?? ''));
+        if ($plainPassword !== '') {
+            $payload['str_pswd'] = '-';
+            $payload['str_pswd_hsh'] = Hash::make($plainPassword);
+        } elseif ($isCreate) {
+            $payload['str_pswd'] = '-';
+            $payload['str_pswd_hsh'] = Hash::make('-');
+        }
+
+        if (Schema::hasColumn('app_md_instansi', 'str_foto') && $isCreate) {
+            $payload['str_foto'] = '-';
+        }
+        if (Schema::hasColumn('app_md_instansi', 'id_user')) {
+            $payload['id_user'] = (string) ($userId ?? 1);
+        }
+        if ($isCreate && Schema::hasColumn('app_md_instansi', 'tgl_data')) {
+            $payload['tgl_data'] = now()->format('Y-m-d H:i:s');
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param  array<string, mixed>  $instansiPayload
+     * @param  array<string, mixed>  $rawInput
+     */
+    private function syncDesaWebRegistration(array $instansiPayload, array $rawInput, int|string|null $userId): void
+    {
+        if (! $this->hasTable('app_dat_webdesa')) {
+            return;
+        }
+
+        $idKec = (int) ($instansiPayload['idx_kec'] ?? 0);
+        $idKel = (int) ($instansiPayload['idx_kel'] ?? 0);
+        $domain = trim((string) ($instansiPayload['opd_web'] ?? ''));
+        $regYear = max(0, (int) ($rawInput['reg_thn'] ?? 0));
+        $webForm = trim((string) ($rawInput['web_form'] ?? ''));
+
+        if ($idKec <= 0 || $idKel <= 0) {
+            return;
+        }
+
+        $existing = DB::table('app_dat_webdesa')
+            ->where('id_kec', $idKec)
+            ->where('id_kel', $idKel)
+            ->where('flag_del', 0)
+            ->first(['id_webdesa', 'reg_thn', 'web_form']);
+
+        if ($existing) {
+            $update = [
+                'web_addr' => $domain,
+                'reg_thn' => $regYear > 0 ? $regYear : (int) $existing->reg_thn,
+                'web_form' => $webForm !== '' ? $webForm : ((string) $existing->web_form ?: 'SIDEKA-NG'),
+            ];
+            if (Schema::hasColumn('app_dat_webdesa', 'id_user')) {
+                $update['id_user'] = (int) ($userId ?? 1);
+            }
+            DB::table('app_dat_webdesa')->where('id_webdesa', $existing->id_webdesa)->update($update);
+
+            return;
+        }
+
+        if ($domain === '' && $regYear === 0) {
+            return;
+        }
+
+        $nextWebDesaId = ((int) DB::table('app_dat_webdesa')->max('id_webdesa')) + 1;
+        $insert = [
+            'id_webdesa' => $nextWebDesaId,
+            'id_kec' => $idKec,
+            'id_kel' => $idKel,
+            'web_addr' => $domain,
+            'reg_thn' => $regYear > 0 ? $regYear : (int) now()->format('Y'),
+            'web_form' => $webForm !== '' ? $webForm : 'SIDEKA-NG',
+            'flag_del' => 0,
+        ];
+        if (Schema::hasColumn('app_dat_webdesa', 'comt_webdesa')) {
+            $insert['comt_webdesa'] = 'DESA';
+        }
+        if (Schema::hasColumn('app_dat_webdesa', 'user_name')) {
+            $insert['user_name'] = '-';
+        }
+        if (Schema::hasColumn('app_dat_webdesa', 'user_pass')) {
+            $insert['user_pass'] = '-';
+        }
+        if (Schema::hasColumn('app_dat_webdesa', 'id_user')) {
+            $insert['id_user'] = (int) ($userId ?? 1);
+        }
+        if (Schema::hasColumn('app_dat_webdesa', 'tgl_data')) {
+            $insert['tgl_data'] = now()->format('Y-m-d H:i:s');
+        }
+
+        DB::table('app_dat_webdesa')->insert($insert);
     }
 
     /**

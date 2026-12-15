@@ -41,7 +41,7 @@ class TicketWorkflowService
 
         $ticket = DB::transaction(function () use ($requester, $data, $uploadedFiles, $ipAddress, $targetTechnician, $categoryId, $subcategoryId): Ticket {
             $now = now();
-            $priority = $data['urgency'];
+            $priority = ! empty($data['urgency']) ? (string) $data['urgency'] : Ticket::PRIORITY_MEDIUM;
             $dueDates = $this->slaCalculator->calculateDueDates($priority, $now);
 
             $ticket = Ticket::query()->create([
@@ -54,7 +54,7 @@ class TicketWorkflowService
                 'title' => $data['title'],
                 'ticket_type' => $data['ticket_type'],
                 'location_detail' => $data['location_detail'] ?? null,
-                'urgency' => $data['urgency'],
+                'urgency' => $priority,
                 'priority' => $priority,
                 'status' => $targetTechnician ? Ticket::STATUS_ASSIGNED : Ticket::STATUS_OPEN,
                 'description' => $data['description'],

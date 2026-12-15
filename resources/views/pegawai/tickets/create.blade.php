@@ -138,7 +138,7 @@
                                 class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                         </div>
 
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div data-service-metadata-group class="grid grid-cols-1 gap-4 sm:grid-cols-3 {{ $isQuestionMode ? 'hidden' : '' }}">
                             <div>
                                 <span class="block text-xs font-semibold text-slate-700">Dinas / OPD Pemohon <span class="text-red-600">*</span></span>
                                 <div class="mt-1.5 flex min-h-[38px] items-center rounded-lg border border-[#cfd9d2] bg-[#f8faf8] px-3 py-2 text-sm font-semibold text-[#10231b]"
@@ -150,14 +150,14 @@
 
                             <div>
                                 <label for="location_detail" class="block text-xs font-semibold text-slate-700">Target Domain / Sistem</label>
-                                <input id="location_detail" type="text" name="location_detail" value="{{ old('location_detail') }}"
+                                <input id="location_detail" type="text" name="location_detail" value="{{ old('location_detail') }}" @disabled($isQuestionMode)
                                     placeholder="mis. dinkes.pemda.go.id"
                                     class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                             </div>
 
                             <div>
                                 <label for="urgency" class="block text-xs font-semibold text-slate-700">Tingkat Kebutuhan <span class="text-red-600">*</span></label>
-                                <select id="urgency" name="urgency" required
+                                <select id="urgency" name="urgency" @required(! $isQuestionMode) @disabled($isQuestionMode)
                                     class="mt-1.5 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-sm shadow-2xs focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="low" @selected(old('urgency') === 'low')>Normal</option>
                                     <option value="medium" @selected(old('urgency', 'medium') === 'medium')>Sedang</option>
