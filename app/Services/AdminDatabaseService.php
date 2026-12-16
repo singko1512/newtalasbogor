@@ -12,6 +12,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use stdClass;
 
 class AdminDatabaseService
@@ -72,101 +73,20 @@ class AdminDatabaseService
         ],
     ];
 
-    /**
-     * Daftar opsi baku combo Data Aplikasi sesuai kolom app_md_webdata (digabung dinamis dengan DISTINCT DB).
-     *
-     * @var array<string, array<int, string>>
-     */
-    public const APLIKASI_COMBO_DEFAULTS = [
-        'app_smartcity' => [
-            'Smart Governance',
-            'Smart Branding',
-            'Smart Economy',
-            'Smart Living',
-            'Smart Society',
-            'Smart Environment',
-        ],
-        'app_siaspbe' => [
-            '01.01 Aplikasi Layanan Publik',
-            '01.02 Aplikasi Administrasi Pemerintahan',
-            '02.01 Aplikasi Misi Tertentu',
-            '02.02 Aplikasi Fungsi Tertentu',
-        ],
-        'app_laypemdi' => [
-            'LAYANAN INSTANSIONAL',
-            'LAYANAN PRIORITAS',
-            'LAYANAN TEMATIK',
-            'LAINNYA',
-        ],
-        'app_anggaran' => [
-            'APBD',
-            'NON APBD',
-            'NB',
-        ],
-        'app_mode' => [
-            'Website',
-            'Mobile',
-            'Dekstop',
-            'Lainnya',
-        ],
-        'app_host' => [
-            'Server Diskominfo',
-            'Server Dinas',
-            'Hosting Lainnya',
-            'Colocation Luar',
-            'PC/Localhost',
-        ],
-        'app_state' => [
-            'Aktif',
-            'Tidak Aktif',
-            'Tidak Digunakan',
-        ],
-        'app_user' => [
-            'Lingkup Dinas',
-            'Publik/Masyarakat',
-            'Kecamatan/Desa/Kelurahan',
-            'Komunitas',
-            'Lainnya',
-        ],
-        'mod_apptype' => [
-            'Pelayanan Publik',
-            'Administrasi Pemerintahan',
-            'Publikasi/Informasi Digital',
-            'Kepegawaian/Kinerja',
-            'Perencanaan/Keuangan/Penganggaran',
-            'Pengelolaan Barang/Jasa/Aset',
-            'Kearsipan',
-            'Pengaduan/Pengawasan',
-            'Aplikasi Khusus',
-        ],
-        'app_tindaklanjut' => [
-            'RUNNING APPLICATION',
-            'TAKE DOWN DOMAIN',
-            'EVALUATE / HOLD',
-            'SUSPEND DOMAIN',
-        ],
-    ];
-
-    /** @var array<int, string> */
-    public const APLIKASI_FITUR_OPTIONS = [
-        'Login',
-        'Tambah Data',
-        'Edit Data',
-        'Hapus Data',
-        'Cetak',
-        'Download',
-        'Upload',
-        'Validasi',
-        'Approval',
-    ];
-
-    /** @var array<int, string> */
-    public const APLIKASI_INTERFACE_OPTIONS = [
-        'vs Aplikasi Pusat',
-        'vs Aplikasi Provinsi',
-        'vs Aplikasi Dinas Lain',
-        'vs Aplikasi Satu Dinas',
-        'Tidak Ada Interface',
+    /** @var array<string, string> */
+    public const APLIKASI_LOOKUP_CODES = [
+        'app_mode' => 'APP_MODE',
+        'app_host' => 'APP_HOST',
+        'app_state' => 'APP_STATE',
+        'app_user' => 'APP_USER',
+        'mod_apptype' => 'MOD_APPTYPE',
+        'mod_crud' => 'MOD_CRUD',
+        'mod_api' => 'MOD_API',
+        'app_anggaran' => 'APP_ANGGARAN',
+        'app_smartcity' => 'APP_SMARTCITY',
+        'app_tindaklanjut' => 'APP_TINDAKLANJUT',
+        'app_siaspbe' => 'APP_SIASPBE',
+        'app_laypemdi' => 'APP_LAYPEMDI',
     ];
 
     /** @var array<string, bool> */
@@ -468,7 +388,9 @@ class AdminDatabaseService
      *         smartcity: array<int, string>,
      *         instansi: array<int, array{id: int, name: string}>
      *     },
-     *     form_options: array<string, array<int, mixed>>
+     *     form_options: array<string, array<int, mixed>>,
+     *     lookup_options_ready: bool,
+     *     missing_lookup_codes: array<int, string>
      * }
      */
     public function queryAplikasi(array $filters = []): array
@@ -495,6 +417,8 @@ class AdminDatabaseService
                     'instansi' => [],
                 ],
                 'form_options' => $this->emptyAplikasiFormOptions(),
+                'lookup_options_ready' => false,
+                'missing_lookup_codes' => array_values(self::APLIKASI_LOOKUP_CODES),
             ];
         }
 
@@ -642,6 +566,9 @@ class AdminDatabaseService
             }
         }
 
+        $formOptions = $this->getAplikasiComboOptions();
+        $missingLookupCodes = $this->missingAplikasiLookupCodes($formOptions);
+
         return [
             'available' => true,
             'rows' => $paginator,
@@ -653,24 +580,22 @@ class AdminDatabaseService
                 'smartcity' => $this->distinctAplikasiFilterColumn('app_smartcity', $filters, $hasInstansi, 'smartcity'),
                 'instansi' => $instansiOptions,
             ],
-            'form_options' => $this->getAplikasiComboOptions(),
+            'form_options' => $formOptions,
+            'lookup_options_ready' => $missingLookupCodes === [],
+            'missing_lookup_codes' => $missingLookupCodes,
         ];
     }
 
     /**
-     * Ambil daftar pilihan seluruh combo dan checkbox untuk form CRUD Data Aplikasi dari database.
+     * Ambil pilihan form dari lookup aktif dan instansi aktif.
      *
      * @return array<string, array<int, mixed>>
      */
     public function getAplikasiComboOptions(): array
     {
-        if (! $this->hasTable('app_md_webdata')) {
-            return $this->emptyAplikasiFormOptions();
-        }
-
-        $instansiList = [];
+        $options = $this->emptyAplikasiFormOptions();
         if ($this->hasTable('app_md_instansi')) {
-            $instansiList = DB::table('app_md_instansi')
+            $options['instansi'] = DB::table('app_md_instansi')
                 ->where('flag_del', 0)
                 ->where('type_instansi', '!=', 'ADMIN')
                 ->orderBy('name_instansi')
@@ -683,39 +608,46 @@ class AdminDatabaseService
                 ->all();
         }
 
-        $options = [
-            'instansi' => $instansiList,
-        ];
-
-        foreach (self::APLIKASI_COMBO_DEFAULTS as $column => $defaults) {
-            $dbValues = DB::table('app_md_webdata')
-                ->where('flag_del', 0)
-                ->whereNotNull($column)
-                ->distinct()
-                ->pluck($column)
-                ->map(fn (mixed $value): string => trim((string) $value))
-                ->filter(fn (string $value): bool => $value !== '' && $value !== '-')
-                ->all();
-
-            $merged = array_values(array_unique(array_merge($defaults, $dbValues)));
-            $options[$column] = $merged;
+        if (! $this->hasTable('app_pmd_lookup')) {
+            return $options;
         }
 
-        $extraCrudTokens = [];
-        foreach (DB::table('app_md_webdata')->where('flag_del', 0)->pluck('mod_crud') as $rawCrud) {
-            foreach ($this->parseSemicolonTokens($rawCrud) as $token) {
-                $extraCrudTokens[] = $token;
+        return array_merge($options, $this->getAplikasiLookupOptions());
+    }
+
+    /**
+     * @return array<string, array<int, array{id: int, value: string}>>
+     */
+    private function getAplikasiLookupOptions(): array
+    {
+        $options = [];
+        foreach (array_keys(self::APLIKASI_LOOKUP_CODES) as $field) {
+            $options[$field] = [];
+        }
+
+        if (! $this->hasTable('app_pmd_lookup')) {
+            return $options;
+        }
+
+        $fieldByCode = array_flip(self::APLIKASI_LOOKUP_CODES);
+        $lookupRows = DB::table('app_pmd_lookup')
+            ->where('flag_del', 0)
+            ->whereIn('code_lookup', array_values(self::APLIKASI_LOOKUP_CODES))
+            ->orderBy('order_lookup')
+            ->orderBy('id_lookup')
+            ->get(['id_lookup', 'code_lookup', 'value_lookup']);
+
+        foreach ($lookupRows as $lookupRow) {
+            $field = $fieldByCode[(string) $lookupRow->code_lookup] ?? null;
+            $value = trim((string) $lookupRow->value_lookup);
+
+            if ($field !== null && $value !== '' && ! in_array($value, array_column($options[$field], 'value'), true)) {
+                $options[$field][] = [
+                    'id' => (int) $lookupRow->id_lookup,
+                    'value' => $value,
+                ];
             }
         }
-        $options['mod_crud'] = array_values(array_unique(array_merge(self::APLIKASI_FITUR_OPTIONS, $extraCrudTokens)));
-
-        $extraApiTokens = [];
-        foreach (DB::table('app_md_webdata')->where('flag_del', 0)->pluck('mod_api') as $rawApi) {
-            foreach ($this->parseSemicolonTokens($rawApi) as $token) {
-                $extraApiTokens[] = $token;
-            }
-        }
-        $options['mod_api'] = array_values(array_unique(array_merge(self::APLIKASI_INTERFACE_OPTIONS, $extraApiTokens)));
 
         return $options;
     }
@@ -764,6 +696,9 @@ class AdminDatabaseService
             return null;
         }
 
+        $lookupOptions = $this->getAplikasiLookupOptions();
+        $crudValues = $this->parseSemicolonTokens($row->mod_crud);
+        $apiValues = $this->parseSemicolonTokens($row->mod_api);
         $year = (int) ($row->app_year ?? 0);
 
         return [
@@ -775,18 +710,30 @@ class AdminDatabaseService
             'app_dev' => $this->editableValue($row->app_dev),
             'app_web' => $this->normalizeDomain($row->app_web),
             'app_smartcity' => $this->editableValue($row->app_smartcity),
+            'app_smartcity_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_smartcity', $row->app_smartcity),
             'app_siaspbe' => $this->editableValue($row->app_siaspbe),
+            'app_siaspbe_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_siaspbe', $row->app_siaspbe),
             'app_laypemdi' => $this->editableValue($row->app_laypemdi),
+            'app_laypemdi_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_laypemdi', $row->app_laypemdi),
             'app_anggaran' => $this->editableValue($row->app_anggaran),
+            'app_anggaran_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_anggaran', $row->app_anggaran),
             'app_mode' => $this->editableValue($row->app_mode),
+            'app_mode_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_mode', $row->app_mode),
             'app_host' => $this->editableValue($row->app_host),
+            'app_host_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_host', $row->app_host),
             'app_ip' => $this->editableValue($row->app_ip),
             'app_state' => $this->editableValue($row->app_state),
+            'app_state_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_state', $row->app_state),
             'app_user' => $this->editableValue($row->app_user),
+            'app_user_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_user', $row->app_user),
             'mod_apptype' => $this->editableValue($row->mod_apptype),
+            'mod_apptype_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'mod_apptype', $row->mod_apptype),
             'app_tindaklanjut' => $this->editableValue($row->app_tindaklanjut),
-            'mod_crud_list' => $this->parseSemicolonTokens($row->mod_crud),
-            'mod_api_list' => $this->parseSemicolonTokens($row->mod_api),
+            'app_tindaklanjut_lookup_id' => $this->findAplikasiLookupId($lookupOptions, 'app_tindaklanjut', $row->app_tindaklanjut),
+            'mod_crud_list' => $crudValues,
+            'mod_crud_lookup_ids' => $this->findAplikasiLookupIds($lookupOptions, 'mod_crud', $crudValues),
+            'mod_api_list' => $apiValues,
+            'mod_api_lookup_ids' => $this->findAplikasiLookupIds($lookupOptions, 'mod_api', $apiValues),
             'pic_name' => $this->editableValue($row->pic_name),
             'pic_hp' => $this->editableValue($row->pic_hp),
             'comt_webdata' => $this->editableValue($row->comt_webdata),
@@ -853,13 +800,64 @@ class AdminDatabaseService
     private function emptyAplikasiFormOptions(): array
     {
         $options = ['instansi' => []];
-        foreach (array_keys(self::APLIKASI_COMBO_DEFAULTS) as $column) {
-            $options[$column] = [];
+        foreach (array_keys(self::APLIKASI_LOOKUP_CODES) as $field) {
+            $options[$field] = [];
         }
-        $options['mod_crud'] = [];
-        $options['mod_api'] = [];
 
         return $options;
+    }
+
+    /**
+     * @param  array<string, array<int, mixed>>  $formOptions
+     * @return array<int, string>
+     */
+    private function missingAplikasiLookupCodes(array $formOptions): array
+    {
+        $missingCodes = [];
+        foreach (self::APLIKASI_LOOKUP_CODES as $field => $code) {
+            if (($formOptions[$field] ?? []) === []) {
+                $missingCodes[] = $code;
+            }
+        }
+
+        return $missingCodes;
+    }
+
+    /**
+     * @param  array<string, array<int, array{id: int, value: string}>>  $lookupOptions
+     */
+    private function findAplikasiLookupId(array $lookupOptions, string $field, mixed $rawValue): ?int
+    {
+        $value = trim((string) ($rawValue ?? ''));
+        if ($value === '') {
+            return null;
+        }
+
+        foreach ($lookupOptions[$field] ?? [] as $option) {
+            if ($option['value'] === $value) {
+                return $option['id'];
+            }
+        }
+
+        throw new RuntimeException("Nilai {$field} '{$value}' tidak memiliki lookup aktif.");
+    }
+
+    /**
+     * @param  array<string, array<int, array{id: int, value: string}>>  $lookupOptions
+     * @param  array<int, string>  $values
+     * @return array<int, int>
+     */
+    private function findAplikasiLookupIds(array $lookupOptions, string $field, array $values): array
+    {
+        $ids = [];
+        foreach ($values as $value) {
+            $id = $this->findAplikasiLookupId($lookupOptions, $field, $value);
+            if ($id !== null) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
     }
 
     /**

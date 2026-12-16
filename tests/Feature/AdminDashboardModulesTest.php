@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use Database\Seeders\AplikasiLookupSeeder;
 use Database\Seeders\TalasHelpdeskSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -508,6 +509,31 @@ class AdminDashboardModulesTest extends TestCase
     public function test_staff_can_create_edit_update_and_delete_aplikasi_with_connected_combos(): void
     {
         $this->seedLegacyAdminTables();
+        Schema::create('app_pmd_lookup', function (Blueprint $table): void {
+            $table->integer('id_lookup')->primary();
+            $table->string('code_lookup');
+            $table->string('value_lookup');
+            $table->integer('order_lookup');
+            $table->integer('id_user');
+            $table->dateTime('tgl_data');
+            $table->tinyInteger('flag_del');
+        });
+        $this->seed(AplikasiLookupSeeder::class);
+        DB::table('app_pmd_lookup')->insert([
+            'id_lookup' => 1000,
+            'code_lookup' => 'APP_SMARTCITY',
+            'value_lookup' => 'Inactive Smartcity',
+            'order_lookup' => 99,
+            'id_user' => 1,
+            'tgl_data' => '2025-01-01 00:00:00',
+            'flag_del' => 1,
+        ]);
+        $lookupId = static fn (string $code, string $value): int => (int) DB::table('app_pmd_lookup')
+            ->where('code_lookup', $code)
+            ->where('value_lookup', $value)
+            ->where('flag_del', 0)
+            ->value('id_lookup');
+
         DB::table('app_md_instansi')->insert([
             'id_instansi' => 99,
             'name_instansi' => 'ADMIN-APTIKA',
@@ -533,7 +559,7 @@ class AdminDashboardModulesTest extends TestCase
         $indexResponse->assertSee('KONTAK');
         $indexResponse->assertSee('Kategori Smartcity');
         $indexResponse->assertSee('Arsitektur SPBE');
-        $indexResponse->assertSee('<option value="-" selected>-</option>', false);
+        $indexResponse->assertSee('<option value="'.$lookupId('APP_SIASPBE', '-').'" selected>-</option>', false);
         $indexResponse->assertSee('Layanan PEMDI');
         $indexResponse->assertSee('Tindak Lanjut');
         $indexResponse->assertSee('Fitur Aplikasi');
@@ -543,9 +569,13 @@ class AdminDashboardModulesTest extends TestCase
 
             return ! in_array('ADMIN-APTIKA', $instansiNames, true)
                 && in_array('DISKOMINFO UJI', $instansiNames, true)
-                && in_array('Smart Governance', $dataset['form_options']['app_smartcity'], true)
-                && in_array('01.01 Aplikasi Layanan Publik', $dataset['form_options']['app_siaspbe'], true)
-                && in_array('RUNNING APPLICATION', $dataset['form_options']['app_tindaklanjut'], true);
+                && collect($dataset['form_options']['app_mode'])->pluck('value')->all() === ['Website', 'Mobile', 'Dekstop', 'Lainnya']
+                && $dataset['form_options']['app_host'][4]['value'] === 'Colocation Data Center'
+                && in_array('Smart Governance', collect($dataset['form_options']['app_smartcity'])->pluck('value')->all(), true)
+                && ! in_array('Inactive Smartcity', collect($dataset['form_options']['app_smartcity'])->pluck('value')->all(), true)
+                && in_array('01.01 Aplikasi Layanan Publik', collect($dataset['form_options']['app_siaspbe'])->pluck('value')->all(), true)
+                && in_array('RUNNING APPLICATION', collect($dataset['form_options']['app_tindaklanjut'])->pluck('value')->all(), true)
+                && $dataset['lookup_options_ready'];
         });
 
         // 2. Validasi menolak instansi ADMIN dan pilihan combo tidak sah
@@ -553,10 +583,12 @@ class AdminDashboardModulesTest extends TestCase
             ->post(route('staff.aplikasi.store'), [
                 'id_instansi' => 99,
                 'app_name' => 'Aplikasi Tidak Sah',
-                'app_smartcity' => 'Invalid Smartcity',
+                'app_smartcity' => 999999,
+                'app_state' => $lookupId('APP_MODE', 'Website'),
+                'mod_crud' => [$lookupId('MOD_API', 'vs Aplikasi Pusat')],
             ]);
         $invalidInstansi->assertRedirect(route('staff.aplikasi.index'));
-        $invalidInstansi->assertSessionHasErrors(['id_instansi', 'app_smartcity']);
+        $invalidInstansi->assertSessionHasErrors(['id_instansi', 'app_smartcity', 'app_state', 'mod_crud.0']);
 
         // 3. Create (POST /staff/aplikasi) lengkap dengan seluruh combo + checkbox Fitur & Interface
         $storeResponse = $this->post(route('staff.aplikasi.store'), [
@@ -567,19 +599,26 @@ class AdminDashboardModulesTest extends TestCase
             'app_year' => 2026,
             'app_dev' => 'Diskominfo Bogor',
             'app_web' => 'https://portal.bogorkab.go.id/',
-            'app_smartcity' => 'Smart Governance',
-            'app_siaspbe' => '01.01 Aplikasi Layanan Publik',
-            'app_laypemdi' => 'LAYANAN PRIORITAS',
-            'app_anggaran' => 'APBD',
-            'app_mode' => 'Website',
-            'app_host' => 'Server Diskominfo',
+            'app_smartcity' => $lookupId('APP_SMARTCITY', 'Smart Governance'),
+            'app_siaspbe' => $lookupId('APP_SIASPBE', '01.01 Aplikasi Layanan Publik'),
+            'app_laypemdi' => $lookupId('APP_LAYPEMDI', 'LAYANAN PRIORITAS'),
+            'app_anggaran' => $lookupId('APP_ANGGARAN', 'APBD'),
+            'app_mode' => $lookupId('APP_MODE', 'Website'),
+            'app_host' => $lookupId('APP_HOST', 'Server Diskominfo'),
             'app_ip' => '103.180.125.148',
-            'app_state' => 'Aktif',
-            'app_user' => 'Publik/Masyarakat',
-            'mod_apptype' => 'Pelayanan Publik',
-            'app_tindaklanjut' => 'RUNNING APPLICATION',
-            'mod_crud' => ['Login', 'Tambah Data', 'Approval'],
-            'mod_api' => ['vs Aplikasi Pusat', 'vs Aplikasi Dinas Lain'],
+            'app_state' => $lookupId('APP_STATE', 'Aktif'),
+            'app_user' => $lookupId('APP_USER', 'Publik/Masyarakat'),
+            'mod_apptype' => $lookupId('MOD_APPTYPE', 'Pelayanan Publik'),
+            'app_tindaklanjut' => $lookupId('APP_TINDAKLANJUT', 'RUNNING APPLICATION'),
+            'mod_crud' => [
+                $lookupId('MOD_CRUD', 'Login'),
+                $lookupId('MOD_CRUD', 'Tambah Data'),
+                $lookupId('MOD_CRUD', 'Approval'),
+            ],
+            'mod_api' => [
+                $lookupId('MOD_API', 'vs Aplikasi Pusat'),
+                $lookupId('MOD_API', 'vs Aplikasi Dinas Lain'),
+            ],
             'pic_name' => 'Andi Wijaya',
             'pic_hp' => '081211112222',
             'comt_webdata' => 'Sudah terhubung SSO',
@@ -619,6 +658,14 @@ class AdminDashboardModulesTest extends TestCase
         $editResponse->assertSee('EDIT APLIKASI');
         $editResponse->assertSee('Portal Layanan Terpadu');
         $editResponse->assertSee('Sudah terhubung SSO');
+        $this->assertMatchesRegularExpression(
+            '/name="mod_crud\[\]"\s+value="'.$lookupId('MOD_CRUD', 'Login').'"\s+checked/',
+            $editResponse->getContent()
+        );
+        $this->assertMatchesRegularExpression(
+            '/name="mod_api\[\]"\s+value="'.$lookupId('MOD_API', 'vs Aplikasi Pusat').'"\s+data-aplikasi-interface-checkbox\s+checked/',
+            $editResponse->getContent()
+        );
 
         // 6. Update (PUT /staff/aplikasi/12)
         $updateResponse = $this->put(route('staff.aplikasi.update', 12), [
@@ -629,19 +676,22 @@ class AdminDashboardModulesTest extends TestCase
             'app_year' => 2026,
             'app_dev' => 'Diskominfo Bogor',
             'app_web' => 'portalv2.bogorkab.go.id',
-            'app_smartcity' => 'Smart Society',
-            'app_siaspbe' => '01.02 Aplikasi Administrasi Pemerintahan',
-            'app_laypemdi' => 'LAYANAN INSTANSIONAL',
-            'app_anggaran' => 'NON APBD',
-            'app_mode' => 'Mobile',
-            'app_host' => 'Hosting Lainnya',
+            'app_smartcity' => $lookupId('APP_SMARTCITY', 'Smart Society'),
+            'app_siaspbe' => $lookupId('APP_SIASPBE', '01.02 Aplikasi Administrasi Pemerintahan'),
+            'app_laypemdi' => $lookupId('APP_LAYPEMDI', 'LAYANAN INSTANSIONAL'),
+            'app_anggaran' => $lookupId('APP_ANGGARAN', 'NON APBD'),
+            'app_mode' => $lookupId('APP_MODE', 'Mobile'),
+            'app_host' => $lookupId('APP_HOST', 'Hosting Lainnya'),
             'app_ip' => '10.20.30.40',
-            'app_state' => 'Tidak Aktif',
-            'app_user' => 'Lingkup Dinas',
-            'mod_apptype' => 'Administrasi Pemerintahan',
-            'app_tindaklanjut' => 'EVALUATE / HOLD',
-            'mod_crud' => ['Login', 'Cetak'],
-            'mod_api' => ['Tidak Ada Interface'],
+            'app_state' => $lookupId('APP_STATE', 'Tidak Aktif'),
+            'app_user' => $lookupId('APP_USER', 'Lingkup Dinas'),
+            'mod_apptype' => $lookupId('MOD_APPTYPE', 'Administrasi Pemerintahan'),
+            'app_tindaklanjut' => $lookupId('APP_TINDAKLANJUT', 'EVALUATE / HOLD'),
+            'mod_crud' => [
+                $lookupId('MOD_CRUD', 'Login'),
+                $lookupId('MOD_CRUD', 'Cetak'),
+            ],
+            'mod_api' => [$lookupId('MOD_API', 'Tidak Ada Interface')],
             'pic_name' => 'Budi Santoso',
             'pic_hp' => '081355556666',
             'comt_webdata' => 'Evaluasi berkala',
@@ -666,6 +716,29 @@ class AdminDashboardModulesTest extends TestCase
         $this->get(route('staff.aplikasi.index', ['search' => 'Portal Layanan Terpadu V2']))
             ->assertOk()
             ->assertDontSee('portalv2.bogorkab.go.id');
+    }
+
+    public function test_aplikasi_form_reports_missing_lookup_options_and_blocks_submissions(): void
+    {
+        $this->seedLegacyAdminTables();
+
+        $petugas = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+        $this->actingAs($petugas, 'staff');
+
+        $this->get(route('staff.aplikasi.index'))
+            ->assertOk()
+            ->assertSee('Pilihan combo Data Aplikasi belum lengkap.')
+            ->assertSee('APP_MODE');
+
+        $this->from(route('staff.aplikasi.index'))
+            ->post(route('staff.aplikasi.store'), [
+                'id_instansi' => 2,
+                'app_name' => 'Aplikasi Tanpa Lookup',
+            ])
+            ->assertRedirect(route('staff.aplikasi.index'))
+            ->assertSessionHasErrors('lookup');
+
+        $this->assertDatabaseMissing('app_md_webdata', ['app_name' => 'Aplikasi Tanpa Lookup']);
     }
 
     public function test_non_staff_cannot_mutate_aplikasi_data(): void

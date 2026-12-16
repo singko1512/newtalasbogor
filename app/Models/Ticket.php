@@ -223,7 +223,7 @@ class Ticket extends Model
     public function priorityBadge(): array
     {
         return match ($this->priority) {
-            self::PRIORITY_CRITICAL => ['label' => 'Mendesak', 'class' => 'bg-red-50 text-red-700 ring-red-600/20'],
+            self::PRIORITY_CRITICAL => ['label' => 'Hapus', 'class' => 'bg-red-50 text-red-700 ring-red-600/20'],
             self::PRIORITY_HIGH => ['label' => 'Prioritas', 'class' => 'bg-orange-50 text-orange-700 ring-orange-600/20'],
             self::PRIORITY_MEDIUM => ['label' => 'Sedang', 'class' => 'bg-amber-50 text-amber-700 ring-amber-600/20'],
             default => ['label' => 'Normal', 'class' => 'bg-slate-100 text-slate-600 ring-slate-500/20'],

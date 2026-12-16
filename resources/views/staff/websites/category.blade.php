@@ -220,7 +220,6 @@
             <p class="text-xs font-semibold text-[#3f5249]">
                 Hasil Query ({{ $dataset['category']['type'] }}): <strong class="text-[#10231b] tabular-nums">{{ number_format($dataset['rows']->total(), 0, ',', '.') }}</strong> baris ditemukan
             </p>
-            <span class="rounded bg-[#edf2ed] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1b4332]">app_md_instansi</span>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-[#e5ebe6] text-xs">

@@ -9,6 +9,7 @@
     $activeEditId = $editingAplikasi['id'] ?? (int) old('_edit_id');
     $hadFormValidationError = $errors->hasAny([
         'id_instansi',
+        'lookup',
         'app_name',
         'app_desc',
         'app_year',
@@ -42,16 +43,41 @@
         'per_page' => request()->integer('per_page') > 0 && request()->integer('per_page') !== 15 ? request()->integer('per_page') : null,
     ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-    $selectedFiturList = old('_token') !== null
-        ? (array) old('mod_crud', [])
-        : ($editingAplikasi['mod_crud_list'] ?? []);
-    $selectedInterfaceList = old('_token') !== null
-        ? (array) old('mod_api', [])
-        : ($editingAplikasi['mod_api_list'] ?? []);
     $formOptions = $dataset['form_options'];
+    $defaultLookupIds = [];
+    foreach ([
+        'app_mode' => 'Website',
+        'app_state' => 'Aktif',
+        'app_tindaklanjut' => 'RUNNING APPLICATION',
+        'app_siaspbe' => '-',
+    ] as $field => $defaultValue) {
+        $defaultOption = collect($formOptions[$field])->firstWhere('value', $defaultValue);
+        $defaultLookupIds[$field] = (string) ($defaultOption['id'] ?? '');
+    }
+
+    $selectedFiturLookupIds = array_map(
+        static fn (mixed $id): string => (string) $id,
+        old('_token') !== null
+            ? (array) old('mod_crud', [])
+            : ($editingAplikasi['mod_crud_lookup_ids'] ?? [])
+    );
+    $selectedInterfaceLookupIds = array_map(
+        static fn (mixed $id): string => (string) $id,
+        old('_token') !== null
+            ? (array) old('mod_api', [])
+            : ($editingAplikasi['mod_api_lookup_ids'] ?? [])
+    );
 @endphp
 
 @section('content')
+    @if (! $dataset['lookup_options_ready'])
+        <div role="alert" class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <p class="font-semibold">Pilihan combo Data Aplikasi belum lengkap.</p>
+            <p class="mt-1">Kode lookup yang belum memiliki pilihan aktif: {{ implode(', ', $dataset['missing_lookup_codes']) }}.</p>
+            <p class="mt-1">Jalankan <code>php artisan db:seed --class="Database\Seeders\AplikasiLookupSeeder"</code> setelah memastikan koneksi database benar.</p>
+        </div>
+    @endif
+
     {{-- Strip Ringkasan KPI (Tetap Global Saat Filter/Search) --}}
     <div class="mb-6 overflow-hidden rounded-xl border border-[#d6ded7] bg-white">
         <dl class="grid grid-cols-2 divide-y divide-[#e5ebe6] sm:grid-cols-3 lg:grid-cols-6 sm:divide-x sm:divide-y-0">
@@ -161,7 +187,7 @@
             <div class="flex items-end xl:shrink-0">
                 <button type="button"
                         data-aplikasi-create-open
-                        @disabled(! $dataset['available'])
+                        @disabled(! $dataset['available'] || ! $dataset['lookup_options_ready'])
                         class="inline-flex h-[34px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1b4332] px-3.5 text-xs font-semibold text-white hover:bg-[#143325] disabled:cursor-not-allowed disabled:opacity-50 xl:w-auto cursor-pointer">
                     <span>+ Tambah Aplikasi</span>
                 </button>
@@ -340,6 +366,10 @@
                 <input type="hidden" name="_filter_smartcity" value="{{ $activeFilterParams['smartcity'] ?? '' }}">
                 <input type="hidden" name="_filter_per_page" value="{{ $activeFilterParams['per_page'] ?? '' }}">
 
+                @error('lookup')
+                    <div role="alert" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{{ $message }}</div>
+                @enderror
+
                 {{-- Header Row: Instansi (Relasi Langsung ke app_md_instansi tanpa ADMIN) --}}
                 <div class="mb-6 grid grid-cols-1 items-center gap-2 border-b border-[#e5ebe6] pb-5 md:grid-cols-12 md:gap-4">
                     <label for="aplikasi-form-instansi" class="text-xs font-bold text-[#10231b] md:col-span-2">
@@ -448,7 +478,7 @@
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_smartcity'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_smartcity', $editingAplikasi['app_smartcity'] ?? '') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_smartcity', $editingAplikasi['app_smartcity_lookup_id'] ?? '') === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_smartcity')
@@ -461,16 +491,15 @@
                             <label for="aplikasi-form-siaspbe" class="text-xs font-semibold text-[#10231b] sm:col-span-4">Arsitektur SPBE</label>
                             <div class="sm:col-span-8">
                                 @php
-                                    $selectedSiaSpbe = (string) old('app_siaspbe', $editingAplikasi['app_siaspbe'] ?? '-');
+                                    $selectedSiaSpbe = (string) old('app_siaspbe', $editingAplikasi['app_siaspbe_lookup_id'] ?? $defaultLookupIds['app_siaspbe']);
                                     if ($selectedSiaSpbe === '') {
-                                        $selectedSiaSpbe = '-';
+                                        $selectedSiaSpbe = $defaultLookupIds['app_siaspbe'];
                                     }
                                 @endphp
-                                <select id="aplikasi-form-siaspbe" name="app_siaspbe" data-default-value="-"
+                                <select id="aplikasi-form-siaspbe" name="app_siaspbe" data-default-value="{{ $defaultLookupIds['app_siaspbe'] }}"
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
-                                    <option value="-" @selected($selectedSiaSpbe === '-')>-</option>
                                     @foreach ($formOptions['app_siaspbe'] as $opt)
-                                        <option value="{{ $opt }}" @selected($selectedSiaSpbe === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected($selectedSiaSpbe === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_siaspbe')
@@ -486,7 +515,7 @@
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_laypemdi'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_laypemdi', $editingAplikasi['app_laypemdi'] ?? '') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_laypemdi', $editingAplikasi['app_laypemdi_lookup_id'] ?? '') === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_laypemdi')
@@ -509,7 +538,7 @@
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_anggaran'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_anggaran', $editingAplikasi['app_anggaran'] ?? '') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_anggaran', $editingAplikasi['app_anggaran_lookup_id'] ?? '') === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_anggaran')
@@ -521,11 +550,11 @@
                         <div class="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-12 sm:gap-3">
                             <label for="aplikasi-form-mode" class="text-xs font-semibold text-[#10231b] sm:col-span-4">Platform</label>
                             <div class="sm:col-span-8">
-                                <select id="aplikasi-form-mode" name="app_mode" data-default-value="Website"
+                                <select id="aplikasi-form-mode" name="app_mode" data-default-value="{{ $defaultLookupIds['app_mode'] }}"
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_mode'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_mode', $editingAplikasi['app_mode'] ?? 'Website') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_mode', $editingAplikasi['app_mode_lookup_id'] ?? $defaultLookupIds['app_mode']) === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_mode')
@@ -541,7 +570,7 @@
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_host'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_host', $editingAplikasi['app_host'] ?? '') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_host', $editingAplikasi['app_host_lookup_id'] ?? '') === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_host')
@@ -566,11 +595,11 @@
                         <div class="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-12 sm:gap-3">
                             <label for="aplikasi-form-state" class="text-xs font-semibold text-[#10231b] sm:col-span-4">Status Aplikasi</label>
                             <div class="sm:col-span-8">
-                                <select id="aplikasi-form-state" name="app_state" data-default-value="Aktif"
+                                <select id="aplikasi-form-state" name="app_state" data-default-value="{{ $defaultLookupIds['app_state'] }}"
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_state'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_state', $editingAplikasi['app_state'] ?? 'Aktif') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_state', $editingAplikasi['app_state_lookup_id'] ?? $defaultLookupIds['app_state']) === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_state')
@@ -586,7 +615,7 @@
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_user'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_user', $editingAplikasi['app_user'] ?? '') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_user', $editingAplikasi['app_user_lookup_id'] ?? '') === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_user')
@@ -602,7 +631,7 @@
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['mod_apptype'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('mod_apptype', $editingAplikasi['mod_apptype'] ?? '') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('mod_apptype', $editingAplikasi['mod_apptype_lookup_id'] ?? '') === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('mod_apptype')
@@ -614,11 +643,11 @@
                         <div class="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-12 sm:gap-3">
                             <label for="aplikasi-form-tindaklanjut" class="text-xs font-semibold text-[#10231b] sm:col-span-4">Tindak Lanjut</label>
                             <div class="sm:col-span-8">
-                                <select id="aplikasi-form-tindaklanjut" name="app_tindaklanjut" data-default-value="RUNNING APPLICATION"
+                                <select id="aplikasi-form-tindaklanjut" name="app_tindaklanjut" data-default-value="{{ $defaultLookupIds['app_tindaklanjut'] }}"
                                         class="block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs text-[#10231b] focus:border-[#1b4332] focus:outline-none focus:ring-2 focus:ring-[#1b4332]/15">
                                     <option value="">-- PILIH --</option>
                                     @foreach ($formOptions['app_tindaklanjut'] as $opt)
-                                        <option value="{{ $opt }}" @selected((string) old('app_tindaklanjut', $editingAplikasi['app_tindaklanjut'] ?? 'RUNNING APPLICATION') === (string) $opt)>{{ $opt }}</option>
+                                        <option value="{{ $opt['id'] }}" @selected((string) old('app_tindaklanjut', $editingAplikasi['app_tindaklanjut_lookup_id'] ?? $defaultLookupIds['app_tindaklanjut']) === (string) $opt['id'])>{{ $opt['value'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('app_tindaklanjut')
@@ -644,10 +673,10 @@
                                     <label class="flex items-center gap-2 text-xs text-[#10231b] cursor-pointer">
                                         <input type="checkbox"
                                                name="mod_crud[]"
-                                               value="{{ $fitur }}"
-                                               @checked(in_array($fitur, $selectedFiturList, true))
+                                               value="{{ $fitur['id'] }}"
+                                               @checked(in_array((string) $fitur['id'], $selectedFiturLookupIds, true))
                                                class="h-3.5 w-3.5 rounded border-[#cfd9d2] text-[#1b4332] focus:ring-[#1b4332]">
-                                        <span>{{ $fitur }}</span>
+                                        <span>{{ $fitur['value'] }}</span>
                                     </label>
                                 @endforeach
                                 @error('mod_crud')
@@ -663,11 +692,11 @@
                                     <label class="flex items-center gap-2 text-xs text-[#10231b] cursor-pointer">
                                         <input type="checkbox"
                                                name="mod_api[]"
-                                               value="{{ $iface }}"
+                                               value="{{ $iface['id'] }}"
                                                data-aplikasi-interface-checkbox
-                                               @checked(in_array($iface, $selectedInterfaceList, true))
+                                               @checked(in_array((string) $iface['id'], $selectedInterfaceLookupIds, true))
                                                class="h-3.5 w-3.5 rounded border-[#cfd9d2] text-[#1b4332] focus:ring-[#1b4332]">
-                                        <span>{{ $iface }}</span>
+                                        <span>{{ $iface['value'] }}</span>
                                     </label>
                                 @endforeach
                                 @error('mod_api')
@@ -727,7 +756,7 @@
                 {{-- Tombol Simpan & Kembali (Konsisten dengan Gambar 2) --}}
                 <div class="mt-7 flex flex-wrap items-center gap-2 border-t border-[#e5ebe6] pt-5">
                     <button type="submit"
-                            @disabled(! $dataset['available'])
+                            @disabled(! $dataset['available'] || ! $dataset['lookup_options_ready'])
                             class="rounded-lg bg-[#1b4332] px-5 py-2 text-xs font-semibold text-white hover:bg-[#143325] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer">
                         Simpan
                     </button>

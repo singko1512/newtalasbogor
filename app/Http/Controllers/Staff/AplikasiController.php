@@ -10,7 +10,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use LogicException;
 
 class AplikasiController extends Controller
 {
@@ -26,7 +28,7 @@ class AplikasiController extends Controller
             'per_page' => $request->integer('per_page', 15),
         ]);
 
-        $editingAplikasi = $request->filled('edit')
+        $editingAplikasi = $request->filled('edit') && $dataset['lookup_options_ready']
             ? $adminDb->findAplikasiForEdit($request->integer('edit'))
             : null;
 
@@ -103,6 +105,18 @@ class AplikasiController extends Controller
     private function validateAplikasiPayload(Request $request, AdminDatabaseService $adminDb): array
     {
         $comboOptions = $adminDb->getAplikasiComboOptions();
+        $missingLookupCodes = [];
+        foreach (AdminDatabaseService::APLIKASI_LOOKUP_CODES as $field => $code) {
+            if (($comboOptions[$field] ?? []) === []) {
+                $missingLookupCodes[] = $code;
+            }
+        }
+
+        if ($missingLookupCodes !== []) {
+            throw ValidationException::withMessages([
+                'lookup' => 'Pilihan lookup belum lengkap untuk: '.implode(', ', $missingLookupCodes).'. Jalankan seeder AplikasiLookupSeeder.',
+            ]);
+        }
 
         $instansiRules = ['required', 'integer'];
         if (Schema::hasTable('app_md_instansi')) {
@@ -124,29 +138,30 @@ class AplikasiController extends Controller
             'comt_webdata' => ['nullable', 'string', 'max:255'],
             'mod_crud' => ['nullable', 'array'],
             'mod_crud.*' => [
-                'string',
-                'max:100',
-                Rule::in($comboOptions['mod_crud'] ?: AdminDatabaseService::APLIKASI_FITUR_OPTIONS),
+                'integer',
+                Rule::in(array_column($comboOptions['mod_crud'], 'id')),
             ],
             'mod_api' => ['nullable', 'array'],
             'mod_api.*' => [
-                'string',
-                'max:100',
-                Rule::in($comboOptions['mod_api'] ?: AdminDatabaseService::APLIKASI_INTERFACE_OPTIONS),
+                'integer',
+                Rule::in(array_column($comboOptions['mod_api'], 'id')),
             ],
         ];
 
-        foreach (array_keys(AdminDatabaseService::APLIKASI_COMBO_DEFAULTS) as $comboField) {
+        foreach (array_keys(AdminDatabaseService::APLIKASI_LOOKUP_CODES) as $comboField) {
+            if (in_array($comboField, ['mod_crud', 'mod_api'], true)) {
+                continue;
+            }
+
             $allowed = $comboOptions[$comboField] ?? [];
             $rules[$comboField] = [
                 'nullable',
-                'string',
-                'max:255',
-                Rule::in(array_merge(['', '-'], $allowed)),
+                'integer',
+                Rule::in(array_column($allowed, 'id')),
             ];
         }
 
-        return $request->validate($rules, [
+        $validated = $request->validate($rules, [
             'id_instansi.required' => 'Instansi wajib dipilih.',
             'id_instansi.exists' => 'Instansi tidak ditemukan atau bukan instansi operasional.',
             'app_name.required' => 'Nama aplikasi wajib diisi.',
@@ -154,5 +169,36 @@ class AplikasiController extends Controller
             'app_year.min' => 'Tahun aplikasi minimal 1990.',
             'app_year.max' => 'Tahun aplikasi maksimal 2099.',
         ]);
+
+        foreach (AdminDatabaseService::APLIKASI_LOOKUP_CODES as $field => $code) {
+            if (in_array($field, ['mod_crud', 'mod_api'], true) || ! isset($validated[$field])) {
+                continue;
+            }
+
+            $validated[$field] = $this->lookupValueForId($comboOptions[$field], $validated[$field]);
+        }
+
+        foreach (['mod_crud', 'mod_api'] as $field) {
+            $validated[$field] = array_map(
+                fn (int|string $id): string => $this->lookupValueForId($comboOptions[$field], $id),
+                $validated[$field] ?? [],
+            );
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @param  array<int, array{id: int, value: string}>  $options
+     */
+    private function lookupValueForId(array $options, int|string $lookupId): string
+    {
+        foreach ($options as $option) {
+            if ($option['id'] === (int) $lookupId) {
+                return $option['value'];
+            }
+        }
+
+        throw new LogicException('Lookup yang lolos validasi tidak ditemukan pada pilihan aktif.');
     }
 }
