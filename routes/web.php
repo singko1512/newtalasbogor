@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\ChikiberController;
 use App\Http\Controllers\DashboardLayananController;
+use App\Http\Controllers\Pegawai\AplikasiController as PegawaiAplikasiController;
 use App\Http\Controllers\Pegawai\DashboardController as PegawaiDashboardController;
+use App\Http\Controllers\Pegawai\EmailController as PegawaiEmailController;
 use App\Http\Controllers\Pegawai\FaqController as PegawaiFaqController;
 use App\Http\Controllers\Pegawai\NotificationController as PegawaiNotificationController;
 use App\Http\Controllers\Pegawai\ProfileController as PegawaiProfileController;
@@ -57,6 +59,15 @@ Route::prefix('pegawai')
     ->group(function (): void {
         Route::get('/dashboard', [PegawaiDashboardController::class, 'index'])->name('dashboard');
         Route::post('/logout', [PortalAuthController::class, 'logoutPegawai'])->name('logout');
+
+        Route::get('/aplikasi', [PegawaiAplikasiController::class, 'index'])->name('aplikasi.index');
+        Route::post('/aplikasi', [PegawaiAplikasiController::class, 'store'])->name('aplikasi.store');
+        Route::put('/aplikasi/{aplikasiId}', [PegawaiAplikasiController::class, 'update'])->whereNumber('aplikasiId')->name('aplikasi.update');
+        Route::delete('/aplikasi/{aplikasiId}', [PegawaiAplikasiController::class, 'destroy'])->whereNumber('aplikasiId')->name('aplikasi.destroy');
+        Route::get('/emails', [PegawaiEmailController::class, 'index'])->name('emails.index');
+        Route::post('/emails', [PegawaiEmailController::class, 'store'])->name('emails.store');
+        Route::put('/emails/{emailId}', [PegawaiEmailController::class, 'update'])->whereNumber('emailId')->name('emails.update');
+        Route::delete('/emails/{emailId}', [PegawaiEmailController::class, 'destroy'])->whereNumber('emailId')->name('emails.destroy');
 
         Route::get('/tickets', [PegawaiTicketController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/create', [PegawaiTicketController::class, 'create'])->name('tickets.create');

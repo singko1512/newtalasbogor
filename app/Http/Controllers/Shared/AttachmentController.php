@@ -27,7 +27,7 @@ class AttachmentController extends Controller
             abort(404, 'Berkas lampiran tidak ditemukan.');
         }
 
-        $disposition = $request->boolean('preview') && ($attachment->isImage() || $attachment->mime_type === 'application/pdf')
+        $disposition = $request->boolean('preview') && $attachment->isPreviewable()
             ? 'inline'
             : 'attachment';
 

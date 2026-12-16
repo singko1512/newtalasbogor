@@ -718,6 +718,235 @@ class AdminDashboardModulesTest extends TestCase
             ->assertDontSee('portalv2.bogorkab.go.id');
     }
 
+    public function test_skpd_operator_manages_only_their_instansi_records_and_admin_can_see_new_entries(): void
+    {
+        $this->seedLegacyAdminTables();
+        Schema::create('app_pmd_lookup', function (Blueprint $table): void {
+            $table->integer('id_lookup')->primary();
+            $table->string('code_lookup');
+            $table->string('value_lookup');
+            $table->integer('order_lookup');
+            $table->integer('id_user');
+            $table->dateTime('tgl_data');
+            $table->tinyInteger('flag_del');
+        });
+        $this->seed(AplikasiLookupSeeder::class);
+
+        DB::table('app_md_instansi')->insert([
+            ['id_instansi' => 8, 'name_instansi' => 'DINKES UJI', 'type_instansi' => 'SKPD', 'flag_del' => 0],
+            ['id_instansi' => 9, 'name_instansi' => 'BAPPENDA UJI', 'type_instansi' => 'SKPD', 'flag_del' => 0],
+        ]);
+        DB::table('app_md_webdata')->insert([
+            ['id_webdata' => 90, 'id_instansi' => 8, 'app_name' => 'Aplikasi Milik Dinkes', 'flag_del' => 0],
+            ['id_webdata' => 91, 'id_instansi' => 9, 'app_name' => 'Aplikasi Milik Bappenda', 'flag_del' => 0],
+        ]);
+        DB::table('app_md_maildata')->insert([
+            [
+                'id_maildata' => 80,
+                'id_instansi' => 8,
+                'data_name' => 'Email Milik Dinkes',
+                'data_nip' => '198801012015031001',
+                'data_nik' => '3201011234560001',
+                'id_golongan' => 11,
+                'data_jab' => 'Pengelola Email',
+                'data_mail' => 'dinkes.uji@bogorkab.go.id',
+                'data_phone' => '081234567801',
+                'flag_del' => 0,
+            ],
+            [
+                'id_maildata' => 81,
+                'id_instansi' => 9,
+                'data_name' => 'Email Milik Bappenda',
+                'data_nip' => '198801012015031002',
+                'data_nik' => '3201011234560002',
+                'id_golongan' => 11,
+                'data_jab' => 'Pengelola Email',
+                'data_mail' => 'bappenda.uji@bogorkab.go.id',
+                'data_phone' => '081234567802',
+                'flag_del' => 0,
+            ],
+        ]);
+
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $operator->department->update([
+            'legacy_instansi_id' => 8,
+            'instansi_type' => 'SKPD',
+        ]);
+        $this->actingAs($operator, 'pegawai');
+
+        $dashboard = $this->get(route('pegawai.dashboard'))
+            ->assertOk()
+            ->assertSee('Data Aplikasi')
+            ->assertSee('Data Email');
+        $dashboard
+            ->assertViewHas('applicationsCount', 1)
+            ->assertViewHas('emailsCount', 1)
+            ->assertViewHas('canManageApplications', true)
+            ->assertSee(route('pegawai.aplikasi.index'))
+            ->assertSee(route('pegawai.aplikasi.index', ['create' => 1]))
+            ->assertSee(route('pegawai.emails.index'));
+
+        $this->get(route('pegawai.emails.index'))
+            ->assertOk()
+            ->assertSee('Email Milik Dinkes')
+            ->assertDontSee('Email Milik Bappenda')
+            ->assertSee('Total Email Instansi')
+            ->assertDontSee('Instansi Tercakup')
+            ->assertDontSee('3201011234560001')
+            ->assertViewHas('dataset', fn (array $dataset): bool => $dataset['summary']['total'] === 1
+                && $dataset['rows']->total() === 1);
+
+        $this->get(route('pegawai.emails.index', ['create' => 1]))
+            ->assertOk()
+            ->assertSee('Nama Pemilik Email')
+            ->assertSee('Simpan Email')
+            ->assertDontSee('Total Email Instansi')
+            ->assertDontSee('Email Milik Dinkes');
+
+        $this->get(route('pegawai.emails.index', ['edit' => 81]))->assertNotFound();
+
+        $this->post(route('pegawai.emails.store'), [
+            'id_instansi' => 9,
+            'data_name' => 'Email Baru Dinkes',
+            'data_mail' => 'email.baru.dinkes@bogorkab.go.id',
+            'data_nip' => '198801012015031003',
+            'data_nik' => '3201011234560003',
+            'id_golongan' => 11,
+            'data_jab' => 'Pengelola Email',
+            'data_phone' => '081234567803',
+        ])
+            ->assertRedirect(route('pegawai.emails.index'))
+            ->assertSessionHas('success');
+
+        $createdEmail = DB::table('app_md_maildata')
+            ->where('data_mail', 'email.baru.dinkes@bogorkab.go.id')
+            ->first();
+        $this->assertNotNull($createdEmail);
+        $this->assertSame(8, (int) $createdEmail->id_instansi);
+
+        $admin = User::query()->where('name', 'APLIKASI INFORMATIKA')->firstOrFail();
+        $this->actingAs($admin, 'staff');
+
+        $this->get(route('staff.emails.index', ['search' => 'email.baru.dinkes']))
+            ->assertOk()
+            ->assertSee('Email Baru Dinkes')
+            ->assertSee('email.baru.dinkes@bogorkab.go.id');
+
+        $this->actingAs($operator, 'pegawai');
+        $foreignEmailPayload = [
+            'id_instansi' => 9,
+            'data_name' => 'Email Tidak Boleh Diubah',
+            'data_mail' => 'bappenda.uji@bogorkab.go.id',
+        ];
+        $this->put(route('pegawai.emails.update', 81), $foreignEmailPayload)->assertNotFound();
+        $this->delete(route('pegawai.emails.destroy', 81))->assertNotFound();
+
+        $this->put(route('pegawai.emails.update', 80), [
+            'id_instansi' => 9,
+            'data_name' => 'Email Dinkes Diperbarui',
+            'data_mail' => 'dinkes.diperbarui@bogorkab.go.id',
+            'id_golongan' => 11,
+        ])
+            ->assertRedirect(route('pegawai.emails.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('app_md_maildata', [
+            'id_maildata' => 80,
+            'id_instansi' => 8,
+            'data_name' => 'Email Dinkes Diperbarui',
+        ]);
+        $this->assertDatabaseHas('app_md_maildata', [
+            'id_maildata' => 81,
+            'id_instansi' => 9,
+            'data_name' => 'Email Milik Bappenda',
+        ]);
+
+        $this->delete(route('pegawai.emails.destroy', 80))
+            ->assertRedirect(route('pegawai.emails.index'))
+            ->assertSessionHas('success');
+        $this->assertDatabaseMissing('app_md_maildata', ['id_maildata' => 80]);
+
+        $this->get(route('pegawai.aplikasi.index'))
+            ->assertOk()
+            ->assertSee('Aplikasi Milik Dinkes')
+            ->assertDontSee('Aplikasi Milik Bappenda')
+            ->assertSee('Tambah Aplikasi')
+            ->assertDontSee('Fitur Aplikasi')
+            ->assertSee('Total Aplikasi Instansi')
+            ->assertViewHas('dataset', fn (array $dataset): bool => $dataset['summary']['total'] === 1);
+
+        $this->get(route('pegawai.aplikasi.index', ['create' => 1]))
+            ->assertOk()
+            ->assertSee('Nama Aplikasi')
+            ->assertSee('Fitur Aplikasi')
+            ->assertDontSee('Total Aplikasi Instansi')
+            ->assertDontSee('Aplikasi Milik Dinkes');
+
+        $this->post(route('pegawai.aplikasi.store'), [
+            'id_instansi' => 9,
+            'app_name' => 'Aplikasi Baru Dinkes',
+            'app_year' => 2026,
+        ])
+            ->assertRedirect(route('pegawai.aplikasi.index'))
+            ->assertSessionHas('success');
+
+        $createdApplication = DB::table('app_md_webdata')->where('app_name', 'Aplikasi Baru Dinkes')->first();
+        $this->assertNotNull($createdApplication);
+        $this->assertSame(8, (int) $createdApplication->id_instansi);
+
+        $this->actingAs($admin, 'staff');
+        $this->get(route('staff.aplikasi.index', ['search' => 'Aplikasi Baru Dinkes']))
+            ->assertOk()
+            ->assertSee('Aplikasi Baru Dinkes');
+
+        $this->actingAs($operator, 'pegawai');
+        $this->put(route('pegawai.aplikasi.update', 91), [
+            'app_name' => 'Operator Mengubah Aplikasi Lain',
+        ])->assertNotFound();
+        $this->delete(route('pegawai.aplikasi.destroy', 91))->assertNotFound();
+        $this->get(route('pegawai.aplikasi.index', ['edit' => 91]))->assertNotFound();
+
+        $this->assertDatabaseHas('app_md_webdata', [
+            'id_webdata' => 91,
+            'id_instansi' => 9,
+            'app_name' => 'Aplikasi Milik Bappenda',
+        ]);
+
+        $this->put(route('pegawai.aplikasi.update', $createdApplication->id_webdata), [
+            'id_instansi' => 9,
+            'app_name' => 'Aplikasi Dinkes Diperbarui',
+        ])->assertRedirect(route('pegawai.aplikasi.index'));
+        $this->assertDatabaseHas('app_md_webdata', [
+            'id_webdata' => $createdApplication->id_webdata,
+            'id_instansi' => 8,
+            'app_name' => 'Aplikasi Dinkes Diperbarui',
+        ]);
+
+        $this->delete(route('pegawai.aplikasi.destroy', $createdApplication->id_webdata))
+            ->assertRedirect(route('pegawai.aplikasi.index'));
+        $this->assertDatabaseMissing('app_md_webdata', ['id_webdata' => $createdApplication->id_webdata]);
+    }
+
+    public function test_non_skpd_operator_cannot_access_the_application_management_menu(): void
+    {
+        $operator = User::query()->where('name', 'DINKES')->firstOrFail();
+        $operator->department->update([
+            'legacy_instansi_id' => 4,
+            'instansi_type' => 'KECAMATAN',
+        ]);
+        $this->actingAs($operator, 'pegawai');
+
+        $this->get(route('pegawai.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Data Aplikasi')
+            ->assertDontSee('Data Email')
+            ->assertViewHas('canManageApplications', false)
+            ->assertViewHas('applicationsCount', 0);
+
+        $this->get(route('pegawai.aplikasi.index'))->assertForbidden();
+        $this->get(route('pegawai.emails.index'))->assertForbidden();
+    }
+
     public function test_aplikasi_form_reports_missing_lookup_options_and_blocks_submissions(): void
     {
         $this->seedLegacyAdminTables();

@@ -7,11 +7,15 @@ namespace App\Services;
 use App\Models\Ticket;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use LogicException;
 use RuntimeException;
 use stdClass;
 
@@ -393,9 +397,59 @@ class AdminDatabaseService
      *     missing_lookup_codes: array<int, string>
      * }
      */
-    public function queryAplikasi(array $filters = []): array
+    /**
+     * @return array{total: int, aktif: int, nonaktif: int, unused: int, server_diskominfo: int, server_dinas: int}
+     */
+    public function getAplikasiSummary(?int $scopeInstansiId = null): array
+    {
+        $summary = [
+            'total' => 0,
+            'aktif' => 0,
+            'nonaktif' => 0,
+            'unused' => 0,
+            'server_diskominfo' => 0,
+            'server_dinas' => 0,
+        ];
+
+        if (! $this->hasTable('app_md_webdata')) {
+            return $summary;
+        }
+
+        $query = DB::table('app_md_webdata')->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $query->where('id_instansi', $scopeInstansiId);
+        }
+
+        $applications = $query->get(['app_state', 'app_host']);
+        $summary['total'] = $applications->count();
+
+        foreach ($applications as $application) {
+            $state = trim((string) ($application->app_state ?? ''));
+            if ($state === 'Aktif') {
+                $summary['aktif']++;
+            } elseif ($state === 'Tidak Aktif') {
+                $summary['nonaktif']++;
+            } elseif ($state === 'Tidak Digunakan') {
+                $summary['unused']++;
+            }
+
+            $host = trim((string) ($application->app_host ?? ''));
+            if ($host === 'Server Diskominfo') {
+                $summary['server_diskominfo']++;
+            } elseif ($host === 'Server Dinas') {
+                $summary['server_dinas']++;
+            }
+        }
+
+        return $summary;
+    }
+
+    public function queryAplikasi(array $filters = [], ?int $scopeInstansiId = null): array
     {
         $perPage = $this->sanitizePerPage((int) ($filters['per_page'] ?? 15));
+        if ($scopeInstansiId !== null) {
+            $filters['instansi_id'] = $scopeInstansiId;
+        }
 
         if (! $this->hasTable('app_md_webdata')) {
             return [
@@ -423,39 +477,12 @@ class AdminDatabaseService
         }
 
         $hasInstansi = $this->hasTable('app_md_instansi');
-
-        $allMeta = DB::table('app_md_webdata')
-            ->where('flag_del', 0)
-            ->get(['app_state', 'app_host']);
-
-        $summary = [
-            'total' => $allMeta->count(),
-            'aktif' => 0,
-            'nonaktif' => 0,
-            'unused' => 0,
-            'server_diskominfo' => 0,
-            'server_dinas' => 0,
-        ];
-
-        foreach ($allMeta as $item) {
-            $state = trim((string) ($item->app_state ?? ''));
-            if ($state === 'Aktif') {
-                $summary['aktif']++;
-            } elseif ($state === 'Tidak Aktif') {
-                $summary['nonaktif']++;
-            } elseif ($state === 'Tidak Digunakan') {
-                $summary['unused']++;
-            }
-
-            $host = trim((string) ($item->app_host ?? ''));
-            if ($host === 'Server Diskominfo') {
-                $summary['server_diskominfo']++;
-            } elseif ($host === 'Server Dinas') {
-                $summary['server_dinas']++;
-            }
-        }
+        $summary = $this->getAplikasiSummary($scopeInstansiId);
 
         $query = DB::table('app_md_webdata as w')->where('w.flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $query->where('w.id_instansi', $scopeInstansiId);
+        }
         if ($hasInstansi) {
             $query->leftJoin('app_md_instansi as i', 'i.id_instansi', '=', 'w.id_instansi');
         }
@@ -539,6 +566,9 @@ class AdminDatabaseService
                 ->join('app_md_instansi as i', 'i.id_instansi', '=', 'w.id_instansi')
                 ->where('w.flag_del', 0)
                 ->where('i.flag_del', 0);
+            if ($scopeInstansiId !== null) {
+                $instansiQuery->where('w.id_instansi', $scopeInstansiId);
+            }
             $this->applyAplikasiFilters($instansiQuery, $filters, true, ['instansi_id']);
 
             $instansiOptions = $instansiQuery
@@ -584,6 +614,17 @@ class AdminDatabaseService
             'lookup_options_ready' => $missingLookupCodes === [],
             'missing_lookup_codes' => $missingLookupCodes,
         ];
+    }
+
+    public function countAplikasi(): int
+    {
+        if (! $this->hasTable('app_md_webdata')) {
+            return 0;
+        }
+
+        return (int) DB::table('app_md_webdata')
+            ->where('flag_del', 0)
+            ->count();
     }
 
     /**
@@ -657,40 +698,44 @@ class AdminDatabaseService
      *
      * @return array<string, mixed>|null
      */
-    public function findAplikasiForEdit(int $id): ?array
+    public function findAplikasiForEdit(int $id, ?int $scopeInstansiId = null): ?array
     {
         if (! $this->hasTable('app_md_webdata') || $id <= 0) {
             return null;
         }
 
-        $row = DB::table('app_md_webdata')
+        $query = DB::table('app_md_webdata')
             ->where('id_webdata', $id)
-            ->where('flag_del', 0)
-            ->first([
-                'id_webdata',
-                'id_instansi',
-                'app_name',
-                'app_desc',
-                'app_year',
-                'app_dev',
-                'app_mode',
-                'app_web',
-                'app_smartcity',
-                'app_host',
-                'app_ip',
-                'app_state',
-                'app_user',
-                'mod_apptype',
-                'mod_crud',
-                'mod_api',
-                'pic_name',
-                'pic_hp',
-                'comt_webdata',
-                'app_anggaran',
-                'app_tindaklanjut',
-                'app_siaspbe',
-                'app_laypemdi',
-            ]);
+            ->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $query->where('id_instansi', $scopeInstansiId);
+        }
+
+        $row = $query->first([
+            'id_webdata',
+            'id_instansi',
+            'app_name',
+            'app_desc',
+            'app_year',
+            'app_dev',
+            'app_mode',
+            'app_web',
+            'app_smartcity',
+            'app_host',
+            'app_ip',
+            'app_state',
+            'app_user',
+            'mod_apptype',
+            'mod_crud',
+            'mod_api',
+            'pic_name',
+            'pic_hp',
+            'comt_webdata',
+            'app_anggaran',
+            'app_tindaklanjut',
+            'app_siaspbe',
+            'app_laypemdi',
+        ]);
 
         if (! $row) {
             return null;
@@ -766,9 +811,20 @@ class AdminDatabaseService
      */
     public function updateAplikasi(int $id, array $data, int|string|null $userId = null): bool
     {
+        return $this->updateAplikasiForInstansi($id, $data, $userId, null);
+    }
+
+    /**
+     * Perbarui data aplikasi aktif, dibatasi ke instansi yang ditentukan jika ada.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateAplikasiForInstansi(int $id, array $data, int|string|null $userId, ?int $instansiId): bool
+    {
         $exists = DB::table('app_md_webdata')
             ->where('id_webdata', $id)
             ->where('flag_del', 0)
+            ->when($instansiId !== null, fn ($query) => $query->where('id_instansi', $instansiId))
             ->exists();
 
         if (! $exists) {
@@ -778,6 +834,7 @@ class AdminDatabaseService
         DB::table('app_md_webdata')
             ->where('id_webdata', $id)
             ->where('flag_del', 0)
+            ->when($instansiId !== null, fn ($query) => $query->where('id_instansi', $instansiId))
             ->update($this->buildAplikasiPersistencePayload($data, $userId, false));
 
         return true;
@@ -788,10 +845,120 @@ class AdminDatabaseService
      */
     public function deleteAplikasi(int $id, int|string|null $userId = null): bool
     {
+        return $this->deleteAplikasiForInstansi($id, null);
+    }
+
+    /**
+     * Hapus permanen data aplikasi aktif yang dimiliki instansi yang ditentukan jika ada.
+     */
+    public function deleteAplikasiForInstansi(int $id, ?int $instansiId): bool
+    {
         return DB::table('app_md_webdata')
             ->where('id_webdata', $id)
             ->where('flag_del', 0)
+            ->when($instansiId !== null, fn ($query) => $query->where('id_instansi', $instansiId))
             ->delete() > 0;
+    }
+
+    /**
+     * Validasi dan normalisasi payload form Data Aplikasi.
+     *
+     * @return array<string, mixed>
+     */
+    public function validateAplikasiPayload(Request $request, ?int $fixedInstansiId = null): array
+    {
+        $comboOptions = $this->getAplikasiComboOptions();
+        $missingLookupCodes = [];
+        foreach (self::APLIKASI_LOOKUP_CODES as $field => $code) {
+            if (($comboOptions[$field] ?? []) === []) {
+                $missingLookupCodes[] = $code;
+            }
+        }
+
+        if ($missingLookupCodes !== []) {
+            throw ValidationException::withMessages([
+                'lookup' => 'Pilihan lookup belum lengkap untuk: '.implode(', ', $missingLookupCodes).'. Jalankan seeder AplikasiLookupSeeder.',
+            ]);
+        }
+
+        $rules = [
+            'app_name' => ['required', 'string', 'max:255'],
+            'app_desc' => ['nullable', 'string', 'max:255'],
+            'app_year' => ['nullable', 'integer', 'min:1990', 'max:2099'],
+            'app_dev' => ['nullable', 'string', 'max:255'],
+            'app_web' => ['nullable', 'string', 'max:255'],
+            'app_ip' => ['nullable', 'string', 'max:255'],
+            'pic_name' => ['nullable', 'string', 'max:255'],
+            'pic_hp' => ['nullable', 'string', 'max:255'],
+            'comt_webdata' => ['nullable', 'string', 'max:255'],
+            'mod_crud' => ['nullable', 'array'],
+            'mod_crud.*' => ['integer', Rule::in(array_column($comboOptions['mod_crud'], 'id'))],
+            'mod_api' => ['nullable', 'array'],
+            'mod_api.*' => ['integer', Rule::in(array_column($comboOptions['mod_api'], 'id'))],
+        ];
+
+        if ($fixedInstansiId === null) {
+            $instansiRules = ['required', 'integer'];
+            if (Schema::hasTable('app_md_instansi')) {
+                $instansiRules[] = Rule::exists('app_md_instansi', 'id_instansi')
+                    ->where('flag_del', 0)
+                    ->whereNot('type_instansi', 'ADMIN');
+            }
+            $rules['id_instansi'] = $instansiRules;
+        }
+
+        foreach (array_keys(self::APLIKASI_LOOKUP_CODES) as $comboField) {
+            if (in_array($comboField, ['mod_crud', 'mod_api'], true)) {
+                continue;
+            }
+
+            $allowed = $comboOptions[$comboField] ?? [];
+            $rules[$comboField] = ['nullable', 'integer', Rule::in(array_column($allowed, 'id'))];
+        }
+
+        $validated = $request->validate($rules, [
+            'id_instansi.required' => 'Instansi wajib dipilih.',
+            'id_instansi.exists' => 'Instansi tidak ditemukan atau bukan instansi operasional.',
+            'app_name.required' => 'Nama aplikasi wajib diisi.',
+            'app_year.integer' => 'Tahun aplikasi harus berupa angka tahun.',
+            'app_year.min' => 'Tahun aplikasi minimal 1990.',
+            'app_year.max' => 'Tahun aplikasi maksimal 2099.',
+        ]);
+
+        if ($fixedInstansiId !== null) {
+            $validated['id_instansi'] = $fixedInstansiId;
+        }
+
+        foreach (self::APLIKASI_LOOKUP_CODES as $field => $code) {
+            if (in_array($field, ['mod_crud', 'mod_api'], true) || ! isset($validated[$field])) {
+                continue;
+            }
+
+            $validated[$field] = $this->lookupValueForId($comboOptions[$field], $validated[$field]);
+        }
+
+        foreach (['mod_crud', 'mod_api'] as $field) {
+            $validated[$field] = array_map(
+                fn (int|string $id): string => $this->lookupValueForId($comboOptions[$field], $id),
+                $validated[$field] ?? [],
+            );
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @param  array<int, array{id: int, value: string}>  $options
+     */
+    private function lookupValueForId(array $options, int|string $lookupId): string
+    {
+        foreach ($options as $option) {
+            if ($option['id'] === (int) $lookupId) {
+                return $option['value'];
+            }
+        }
+
+        throw new LogicException('Lookup yang lolos validasi tidak ditemukan pada pilihan aktif.');
     }
 
     /**
@@ -1718,6 +1885,18 @@ class AdminDatabaseService
         DB::table('app_dat_webdesa')->insert($insert);
     }
 
+    public function countEmailsForInstansi(int $instansiId): int
+    {
+        if ($instansiId <= 0 || ! $this->hasTable('app_md_maildata')) {
+            return 0;
+        }
+
+        return (int) DB::table('app_md_maildata')
+            ->where('id_instansi', $instansiId)
+            ->where('flag_del', 0)
+            ->count();
+    }
+
     /**
      * Query direktori akun email @bogorkab.go.id dari tabel app_md_maildata dengan filter dan paginasi.
      *
@@ -1737,9 +1916,12 @@ class AdminDatabaseService
      *     form_golongan_options: array<int, array{id: int, label: string}>
      * }
      */
-    public function queryEmails(array $filters = []): array
+    public function queryEmails(array $filters = [], ?int $scopeInstansiId = null): array
     {
         $perPage = $this->sanitizePerPage((int) ($filters['per_page'] ?? 15));
+        if ($scopeInstansiId !== null) {
+            $filters['instansi_id'] = $scopeInstansiId;
+        }
 
         if (! $this->hasTable('app_md_maildata')) {
             return [
@@ -1762,9 +1944,11 @@ class AdminDatabaseService
         $hasInstansi = $this->hasTable('app_md_instansi');
         $hasGolongan = $this->hasTable('app_md_golongan');
 
-        $summaryRows = DB::table('app_md_maildata')
-            ->where('flag_del', 0)
-            ->get(['id_instansi', 'data_mail', 'data_nip']);
+        $summaryQuery = DB::table('app_md_maildata')->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $summaryQuery->where('id_instansi', $scopeInstansiId);
+        }
+        $summaryRows = $summaryQuery->get(['id_instansi', 'data_mail', 'data_nip']);
 
         $total = $summaryRows->count();
         $bogorkabCount = 0;
@@ -1853,7 +2037,10 @@ class AdminDatabaseService
                 ->join('app_md_instansi as i', 'i.id_instansi', '=', 'm.id_instansi')
                 ->where('m.flag_del', 0)
                 ->where('i.flag_del', 0);
-            $this->applyEmailFilters($instansiQuery, $filters, true, ['instansi_id']);
+            if ($scopeInstansiId !== null) {
+                $instansiQuery->where('m.id_instansi', $scopeInstansiId);
+            }
+            $this->applyEmailFilters($instansiQuery, $filters, true, $scopeInstansiId === null ? ['instansi_id'] : []);
 
             $instansiOptions = $instansiQuery
                 ->select(['i.id_instansi', 'i.name_instansi'])
@@ -1879,8 +2066,12 @@ class AdminDatabaseService
                 }
             }
 
-            $formInstansiOptions = DB::table('app_md_instansi')
-                ->where('flag_del', 0)
+            $formInstansiQuery = DB::table('app_md_instansi')
+                ->where('flag_del', 0);
+            if ($scopeInstansiId !== null) {
+                $formInstansiQuery->where('id_instansi', $scopeInstansiId);
+            }
+            $formInstansiOptions = $formInstansiQuery
                 ->orderBy('name_instansi')
                 ->get(['id_instansi', 'name_instansi', 'type_instansi'])
                 ->map(fn (stdClass $row): array => [
@@ -2046,27 +2237,31 @@ class AdminDatabaseService
      *
      * @return array<string, mixed>|null
      */
-    public function findEmailForEdit(int $id): ?array
+    public function findEmailForEdit(int $id, ?int $scopeInstansiId = null): ?array
     {
         if (! $this->hasTable('app_md_maildata') || $id <= 0) {
             return null;
         }
 
-        $row = DB::table('app_md_maildata')
+        $query = DB::table('app_md_maildata')
             ->where('id_maildata', $id)
-            ->where('flag_del', 0)
-            ->first([
-                'id_maildata',
-                'id_instansi',
-                'data_name',
-                'data_nip',
-                'data_nik',
-                'id_golongan',
-                'data_jab',
-                'data_mail',
-                'data_phone',
-                'comt_maildata',
-            ]);
+            ->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $query->where('id_instansi', $scopeInstansiId);
+        }
+
+        $row = $query->first([
+            'id_maildata',
+            'id_instansi',
+            'data_name',
+            'data_nip',
+            'data_nik',
+            'id_golongan',
+            'data_jab',
+            'data_mail',
+            'data_phone',
+            'comt_maildata',
+        ]);
 
         if (! $row) {
             return null;
@@ -2084,6 +2279,50 @@ class AdminDatabaseService
             'data_phone' => $this->editableValue($row->data_phone),
             'comt_maildata' => $this->editableValue($row->comt_maildata),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function validateEmailPayload(Request $request, ?int $fixedInstansiId = null): array
+    {
+        $rules = [
+            'data_name' => ['required', 'string', 'max:255'],
+            'data_mail' => ['required', 'email', 'max:100'],
+            'data_nip' => ['nullable', 'string', 'max:255'],
+            'data_nik' => ['nullable', 'string', 'max:255'],
+            'id_golongan' => ['nullable', 'integer'],
+            'data_jab' => ['nullable', 'string', 'max:255'],
+            'data_phone' => ['nullable', 'string', 'max:255'],
+            'comt_maildata' => ['nullable', 'string', 'max:255'],
+        ];
+
+        if ($fixedInstansiId === null) {
+            $instansiRules = ['required', 'integer'];
+            if ($this->hasTable('app_md_instansi')) {
+                $instansiRules[] = Rule::exists('app_md_instansi', 'id_instansi')->where('flag_del', 0);
+            }
+            $rules['id_instansi'] = $instansiRules;
+        }
+
+        if ($this->hasTable('app_md_golongan')) {
+            $rules['id_golongan'][] = Rule::exists('app_md_golongan', 'id_golongan')->where('flag_del', 0);
+        }
+
+        $validated = $request->validate($rules, [
+            'id_instansi.required' => 'Instansi wajib dipilih.',
+            'id_instansi.exists' => 'Instansi tidak ditemukan di database.',
+            'data_name.required' => 'Nama pemilik email wajib diisi.',
+            'data_mail.required' => 'Alamat email wajib diisi.',
+            'data_mail.email' => 'Format alamat email tidak valid.',
+            'id_golongan.exists' => 'Golongan yang dipilih tidak valid.',
+        ]);
+
+        if ($fixedInstansiId !== null) {
+            $validated['id_instansi'] = $fixedInstansiId;
+        }
+
+        return $validated;
     }
 
     /**
@@ -2110,21 +2349,30 @@ class AdminDatabaseService
      *
      * @param  array<string, mixed>  $data
      */
-    public function updateEmail(int $id, array $data, int|string|null $userId = null): bool
-    {
-        $exists = DB::table('app_md_maildata')
+    public function updateEmail(
+        int $id,
+        array $data,
+        int|string|null $userId = null,
+        ?int $scopeInstansiId = null
+    ): bool {
+        $query = DB::table('app_md_maildata')
             ->where('id_maildata', $id)
-            ->where('flag_del', 0)
-            ->exists();
+            ->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $query->where('id_instansi', $scopeInstansiId);
+        }
 
-        if (! $exists) {
+        if (! $query->exists()) {
             return false;
         }
 
-        DB::table('app_md_maildata')
+        $updateQuery = DB::table('app_md_maildata')
             ->where('id_maildata', $id)
-            ->where('flag_del', 0)
-            ->update($this->buildEmailPersistencePayload($data, $userId));
+            ->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $updateQuery->where('id_instansi', $scopeInstansiId);
+        }
+        $updateQuery->update($this->buildEmailPersistencePayload($data, $userId));
 
         return true;
     }
@@ -2132,12 +2380,16 @@ class AdminDatabaseService
     /**
      * Hapus permanen (DELETE FROM) data email pada tabel app_md_maildata.
      */
-    public function deleteEmail(int $id, int|string|null $userId = null): bool
+    public function deleteEmail(int $id, int|string|null $userId = null, ?int $scopeInstansiId = null): bool
     {
-        return DB::table('app_md_maildata')
+        $query = DB::table('app_md_maildata')
             ->where('id_maildata', $id)
-            ->where('flag_del', 0)
-            ->delete() > 0;
+            ->where('flag_del', 0);
+        if ($scopeInstansiId !== null) {
+            $query->where('id_instansi', $scopeInstansiId);
+        }
+
+        return $query->delete() > 0;
     }
 
     /**

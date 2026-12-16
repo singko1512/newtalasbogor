@@ -9,7 +9,6 @@ use App\Services\AdminDatabaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EmailController extends Controller
@@ -40,7 +39,7 @@ class EmailController extends Controller
             return back()->withErrors(['app_md_maildata' => 'Tabel app_md_maildata belum tersedia di database aktif.']);
         }
 
-        $validated = $this->validateEmailPayload($request);
+        $validated = $adminDb->validateEmailPayload($request);
         $adminDb->createEmail($validated, $request->user()?->id);
 
         return redirect()
@@ -54,7 +53,7 @@ class EmailController extends Controller
             return back()->withErrors(['app_md_maildata' => 'Tabel app_md_maildata belum tersedia di database aktif.']);
         }
 
-        $validated = $this->validateEmailPayload($request);
+        $validated = $adminDb->validateEmailPayload($request);
         $updated = $adminDb->updateEmail($emailId, $validated, $request->user()?->id);
         abort_unless($updated, 404);
 
@@ -88,40 +87,5 @@ class EmailController extends Controller
             'golongan_id' => $request->integer('_filter_golongan_id') ?: null,
             'domain' => trim((string) $request->input('_filter_domain', '')),
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function validateEmailPayload(Request $request): array
-    {
-        $instansiRules = ['required', 'integer'];
-        if (Schema::hasTable('app_md_instansi')) {
-            $instansiRules[] = Rule::exists('app_md_instansi', 'id_instansi')->where('flag_del', 0);
-        }
-
-        $golonganRules = ['nullable', 'integer'];
-        if (Schema::hasTable('app_md_golongan')) {
-            $golonganRules[] = Rule::exists('app_md_golongan', 'id_golongan')->where('flag_del', 0);
-        }
-
-        return $request->validate([
-            'id_instansi' => $instansiRules,
-            'data_name' => ['required', 'string', 'max:255'],
-            'data_mail' => ['required', 'email', 'max:100'],
-            'data_nip' => ['nullable', 'string', 'max:255'],
-            'data_nik' => ['nullable', 'string', 'max:255'],
-            'id_golongan' => $golonganRules,
-            'data_jab' => ['nullable', 'string', 'max:255'],
-            'data_phone' => ['nullable', 'string', 'max:255'],
-            'comt_maildata' => ['nullable', 'string', 'max:255'],
-        ], [
-            'id_instansi.required' => 'Instansi wajib dipilih.',
-            'id_instansi.exists' => 'Instansi tidak ditemukan di database.',
-            'data_name.required' => 'Nama pemilik email wajib diisi.',
-            'data_mail.required' => 'Alamat email wajib diisi.',
-            'data_mail.email' => 'Format alamat email tidak valid.',
-            'id_golongan.exists' => 'Golongan yang dipilih tidak valid.',
-        ]);
     }
 }

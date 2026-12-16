@@ -47,6 +47,11 @@ class TicketAttachment extends Model
         return str_starts_with($this->mime_type, 'image/');
     }
 
+    public function isPreviewable(): bool
+    {
+        return $this->isImage() || $this->getAttribute('mime_type') === 'application/pdf';
+    }
+
     public function humanFileSize(): string
     {
         $bytes = $this->file_size;

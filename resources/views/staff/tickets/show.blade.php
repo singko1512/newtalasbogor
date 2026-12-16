@@ -9,6 +9,7 @@
         $currentUser = auth()->user();
         $isSupervisor = $currentUser->isSupervisor();
         $myTechnician = $currentUser->technician;
+        $attachmentBaseUrl = rtrim(request()->getBaseUrl(), '/');
     @endphp
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -65,16 +66,23 @@
                         <p class="text-xs font-bold text-slate-700">Lampiran Pemohon ({{ $ticket->initialAttachments->count() }})</p>
                         <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             @foreach ($ticket->initialAttachments as $att)
-                                <a href="{{ route('staff.attachments.download', ['attachment' => $att, 'preview' => $att->isImage() ? 1 : 0]) }}" target="_blank"
-                                   class="group overflow-hidden rounded-xl border border-[#d6ded7] bg-[#f8faf8] transition hover:border-[#1b4332] hover:bg-white hover:shadow-xs">
-                                    @if ($att->isImage())
-                                        <img src="{{ route('staff.attachments.download', ['attachment' => $att, 'preview' => 1]) }}" alt="{{ $att->original_name }}" class="h-32 w-full object-cover border-b border-[#d6ded7]">
-                                    @endif
-                                    <div class="flex items-center justify-between px-3.5 py-2.5 text-xs">
-                                        <span class="truncate font-semibold text-slate-800 group-hover:text-[#1b4332]">{{ $att->original_name }}</span>
-                                        <span class="ml-2 shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#3f5249] tabular-nums">{{ $att->humanFileSize() }}</span>
-                                    </div>
-                                </a>
+                                <div class="group flex overflow-hidden rounded-xl border border-[#d6ded7] bg-[#f8faf8] transition hover:border-[#1b4332] hover:bg-white hover:shadow-xs">
+                                    <a href="{{ $attachmentBaseUrl.route('staff.attachments.download', $att, false) }}"
+                                       class="min-w-0 flex-1 overflow-hidden">
+                                        @if ($att->isImage())
+                                            <img src="{{ $attachmentBaseUrl.route('staff.attachments.download', ['attachment' => $att, 'preview' => 1], false) }}" alt="{{ $att->original_name }}" class="h-32 w-full border-b border-[#d6ded7] object-cover">
+                                        @endif
+                                        <div class="flex items-center justify-between px-3.5 py-2.5 text-xs">
+                                            <span class="truncate font-semibold text-slate-800">{{ $att->original_name }}</span>
+                                            <span class="ml-2 shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#3f5249] tabular-nums">{{ $att->humanFileSize() }}</span>
+                                        </div>
+                                    </a>
+                                    <a href="{{ $attachmentBaseUrl.route('staff.attachments.download', $att, false) }}"
+                                       download="{{ $att->original_name }}"
+                                       class="inline-flex shrink-0 items-center border-l border-[#d6ded7] px-3 text-xs font-bold text-[#1b4332] hover:bg-white">
+                                        Unduh
+                                    </a>
+                                </div>
                             @endforeach
                         </div>
                     </div>
@@ -124,7 +132,7 @@
                             @if ($reply->attachments->isNotEmpty())
                                 <div class="mt-3 pl-9 flex flex-wrap gap-2">
                                     @foreach ($reply->attachments as $att)
-                                        <a href="{{ route('staff.attachments.download', $att) }}" class="inline-flex items-center gap-1.5 rounded-lg border border-[#d6ded7] bg-white px-3 py-1.5 text-xs font-semibold text-[#1b4332] shadow-2xs hover:bg-slate-50">
+                                        <a href="{{ $attachmentBaseUrl.route('staff.attachments.download', $att, false) }}" class="inline-flex items-center gap-1.5 rounded-lg border border-[#d6ded7] bg-white px-3 py-1.5 text-xs font-semibold text-[#1b4332] shadow-2xs hover:bg-slate-50">
                                             <span>{{ $att->original_name }}</span>
                                             <span class="text-[10px] text-slate-400">({{ $att->humanFileSize() }})</span>
                                         </a>

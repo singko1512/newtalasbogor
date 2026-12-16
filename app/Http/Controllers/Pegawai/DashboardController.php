@@ -5,14 +5,25 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketHistory;
+use App\Services\AdminDatabaseService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, AdminDatabaseService $adminDb): View
     {
         $user = $request->user()->load('department');
+        $instansiId = (int) ($user->department?->legacy_instansi_id ?? 0);
+        $canManageApplications = $user->isPegawai()
+            && $user->department?->instansi_type === 'SKPD'
+            && $instansiId > 0;
+        $applicationsCount = $canManageApplications
+            ? $adminDb->getAplikasiSummary($instansiId)['total']
+            : 0;
+        $emailsCount = $canManageApplications
+            ? $adminDb->countEmailsForInstansi($instansiId)
+            : 0;
 
         $baseQuery = Ticket::query()->forUser($user->id);
 
@@ -60,7 +71,10 @@ class DashboardController extends Controller
             'recentTickets',
             'recentActivities',
             'pendingConfirmations',
-            'recentNotifications'
+            'recentNotifications',
+            'canManageApplications',
+            'applicationsCount',
+            'emailsCount'
         ));
     }
 }

@@ -21,6 +21,48 @@
         </a>
     </div>
 
+    @if ($canManageApplications)
+        <div class="mb-6 grid gap-4 sm:grid-cols-2">
+            <article class="overflow-hidden rounded-lg border-b-2 border-cyan-700 bg-cyan-500 text-white shadow-sm">
+                <div class="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
+                    <div>
+                        <p class="font-display text-4xl font-bold leading-none tabular-nums">{{ number_format($applicationsCount, 0, ',', '.') }}</p>
+                        <h3 class="mt-3 text-sm font-medium">Aplikasi</h3>
+                    </div>
+                    <svg class="h-16 w-20 shrink-0 text-cyan-700/60" viewBox="0 0 80 64" fill="currentColor" aria-hidden="true">
+                        <path d="M3 42h14v19H3zM23 15h14v46H23zM43 29h14v32H43zM63 7h14v54H63z" />
+                    </svg>
+                </div>
+                <div class="flex border-t border-cyan-400/70 bg-cyan-600">
+                    <a href="{{ route('pegawai.aplikasi.index') }}" class="flex flex-1 items-center justify-center px-3 py-2.5 text-xs font-bold text-white transition hover:bg-cyan-700">
+                        Lihat Data <span aria-hidden="true" class="ml-1.5">&rarr;</span>
+                    </a>
+                    <a href="{{ route('pegawai.aplikasi.index', ['create' => 1]) }}" class="flex flex-1 items-center justify-center border-l border-cyan-400/70 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-cyan-700">
+                        + Tambah Aplikasi
+                    </a>
+                </div>
+            </article>
+
+            <article class="overflow-hidden rounded-lg border-b-2 border-sky-700 bg-sky-500 text-white shadow-sm">
+                <div class="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
+                    <div>
+                        <p class="font-display text-4xl font-bold leading-none tabular-nums">{{ number_format($emailsCount, 0, ',', '.') }}</p>
+                        <h3 class="mt-3 text-sm font-medium">Email</h3>
+                    </div>
+                    <svg class="h-16 w-20 shrink-0 text-sky-700/60" viewBox="0 0 80 64" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
+                        <rect x="7" y="12" width="66" height="42" rx="4" />
+                        <path d="m9 16 31 22 31-22" />
+                    </svg>
+                </div>
+                <div class="flex border-t border-sky-400/70 bg-sky-600">
+                    <a href="{{ route('pegawai.emails.index') }}" class="flex flex-1 items-center justify-center px-3 py-2.5 text-xs font-bold text-white transition hover:bg-sky-700">
+                        Lihat Data <span aria-hidden="true" class="ml-1.5">&rarr;</span>
+                    </a>
+                </div>
+            </article>
+        </div>
+    @endif
+
     {{-- Pengingat Konfirmasi Selesai (Hanya Tampil Jika Ada yang Perlu Ditinjau) --}}
     @if ($pendingConfirmations->isNotEmpty())
         <div class="mb-6 flex flex-col justify-between gap-3 rounded-xl border border-[#1b4332]/30 bg-[#edf2ed] px-5 py-4 sm:flex-row sm:items-center">

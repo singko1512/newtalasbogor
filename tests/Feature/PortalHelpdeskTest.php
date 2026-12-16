@@ -9,10 +9,13 @@ use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\User;
 use Database\Seeders\TalasHelpdeskSeeder;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class PortalHelpdeskTest extends TestCase
@@ -83,11 +86,46 @@ class PortalHelpdeskTest extends TestCase
         $ticket = Ticket::query()->where('title', 'Permohonan Domain Baru puskesmas-cibinong.bogorkab.go.id')->firstOrFail();
         $storeResponse->assertRedirect(route('pegawai.tickets.show', $ticket));
 
+        $attachment = $ticket->initialAttachments()->firstOrFail();
+        $pegawaiAttachmentPreviewUrl = route('pegawai.attachments.download', [
+            'attachment' => $attachment,
+            'preview' => 1,
+        ]);
+        $pegawaiAttachmentDownloadUrl = route('pegawai.attachments.download', $attachment);
+        $pegawaiAttachmentDownloadPath = route('pegawai.attachments.download', $attachment, false);
+
         $this->get(route('pegawai.tickets.show', $ticket))
             ->assertOk()
-            ->assertSee($ticket->ticket_number);
+            ->assertSee($ticket->ticket_number)
+            ->assertSee($pegawaiAttachmentDownloadPath, false)
+            ->assertDontSee($pegawaiAttachmentPreviewUrl, false);
+
+        $this->get($pegawaiAttachmentPreviewUrl)
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="surat-permohonan.pdf"');
+        $this->get($pegawaiAttachmentDownloadUrl)
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename="surat-permohonan.pdf"');
 
         $this->actingAs($supervisor, 'staff');
+
+        $staffAttachmentPreviewUrl = route('staff.attachments.download', [
+            'attachment' => $attachment,
+            'preview' => 1,
+        ]);
+        $staffAttachmentDownloadUrl = route('staff.attachments.download', $attachment);
+        $staffAttachmentDownloadPath = route('staff.attachments.download', $attachment, false);
+
+        $this->get(route('staff.tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee($staffAttachmentDownloadPath, false)
+            ->assertDontSee($staffAttachmentPreviewUrl, false);
+        $this->get($staffAttachmentPreviewUrl)
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="surat-permohonan.pdf"');
+        $this->get($staffAttachmentDownloadUrl)
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename="surat-permohonan.pdf"');
 
         $this->post(route('staff.tickets.verify', $ticket))
             ->assertRedirect();
@@ -102,6 +140,28 @@ class PortalHelpdeskTest extends TestCase
 
         $this->get(route('staff.reports.export.excel'))
             ->assertOk();
+
+        $request = Request::create(
+            'https://devlop.bogorkab.go.id/talasbogor/public/staff/tickets/'.$ticket->getRouteKey(),
+            'GET',
+            [],
+            [],
+            [],
+            [
+                'SCRIPT_FILENAME' => base_path('public/index.php'),
+                'SCRIPT_NAME' => '/talasbogor/public/index.php',
+            ],
+        );
+        URL::setRequest($request);
+        $response = app(Kernel::class)->handle($request);
+        $html = $response->getContent();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertIsString($html);
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/staff/attachments/'.$attachment->getRouteKey().'"',
+            $html,
+        );
     }
 
     public function test_creating_ticket_auto_assigns_to_matching_diskominfo_admin_by_category_and_subcategory(): void
