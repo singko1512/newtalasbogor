@@ -20,10 +20,10 @@ class AplikasiLookupSeederTest extends TestCase
     {
         $this->createLookupTable();
 
-        DB::table('app_pmd_lookup')->insert([
+        DB::table('app_md_lookup')->insert([
             [
                 'id_lookup' => 1,
-                'code_lookup' => 'RIS_KAT',
+                'code_lookup' => 'CUSTOM_KAT',
                 'value_lookup' => 'Aplikasi',
                 'order_lookup' => 1,
                 'id_user' => 1,
@@ -41,7 +41,7 @@ class AplikasiLookupSeederTest extends TestCase
             ],
             [
                 'id_lookup' => 3,
-                'code_lookup' => 'RIS_DAMPAK',
+                'code_lookup' => 'CUSTOM_DAMPAK',
                 'value_lookup' => 'Finansial',
                 'order_lookup' => 1,
                 'id_user' => 1,
@@ -68,7 +68,7 @@ class AplikasiLookupSeederTest extends TestCase
         $this->seed(AplikasiLookupSeeder::class);
 
         foreach ($expectedCounts as $code => $count) {
-            $rows = DB::table('app_pmd_lookup')
+            $rows = DB::table('app_md_lookup')
                 ->where('code_lookup', $code)
                 ->orderBy('order_lookup')
                 ->get(['value_lookup', 'order_lookup']);
@@ -78,18 +78,18 @@ class AplikasiLookupSeederTest extends TestCase
         }
 
         $this->assertSame(['Website', 'Mobile', 'Dekstop', 'Lainnya'], $this->lookupValues('APP_MODE'));
-        $this->assertSame(64, DB::table('app_pmd_lookup')->whereIn('code_lookup', array_keys($expectedCounts))->count());
-        $this->assertDatabaseHas('app_pmd_lookup', [
+        $this->assertSame(64, DB::table('app_md_lookup')->whereIn('code_lookup', array_keys($expectedCounts))->count());
+        $this->assertDatabaseHas('app_md_lookup', [
             'id_lookup' => 1,
-            'code_lookup' => 'RIS_KAT',
+            'code_lookup' => 'CUSTOM_KAT',
             'value_lookup' => 'Aplikasi',
         ]);
-        $this->assertDatabaseHas('app_pmd_lookup', [
+        $this->assertDatabaseHas('app_md_lookup', [
             'id_lookup' => 3,
-            'code_lookup' => 'RIS_DAMPAK',
+            'code_lookup' => 'CUSTOM_DAMPAK',
             'value_lookup' => 'Finansial',
         ]);
-        $this->assertDatabaseHas('app_pmd_lookup', [
+        $this->assertDatabaseHas('app_md_lookup', [
             'id_lookup' => 2,
             'code_lookup' => 'APP_MODE',
             'value_lookup' => 'Website',
@@ -101,7 +101,7 @@ class AplikasiLookupSeederTest extends TestCase
 
         $this->seed(AplikasiLookupSeeder::class);
 
-        $this->assertSame(64, DB::table('app_pmd_lookup')->whereIn('code_lookup', array_keys($expectedCounts))->count());
+        $this->assertSame(64, DB::table('app_md_lookup')->whereIn('code_lookup', array_keys($expectedCounts))->count());
     }
 
     public function test_it_fails_when_the_existing_lookup_table_is_missing(): void
@@ -116,7 +116,7 @@ class AplikasiLookupSeederTest extends TestCase
      */
     private function lookupValues(string $code): array
     {
-        return DB::table('app_pmd_lookup')
+        return DB::table('app_md_lookup')
             ->where('code_lookup', $code)
             ->orderBy('order_lookup')
             ->pluck('value_lookup')
@@ -125,7 +125,7 @@ class AplikasiLookupSeederTest extends TestCase
 
     private function createLookupTable(): void
     {
-        Schema::create('app_pmd_lookup', function (Blueprint $table): void {
+        Schema::create('app_md_lookup', function (Blueprint $table): void {
             $table->integer('id_lookup')->primary();
             $table->string('code_lookup');
             $table->string('value_lookup');

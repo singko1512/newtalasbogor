@@ -1,8 +1,8 @@
 # Apply lookup Data Aplikasi ke database development
 
-Dokumen ini berisi langkah untuk memasukkan pilihan combo Data Aplikasi ke tabel lookup di database development. Nama tabel yang benar adalah **`app_pmd_lookup`**, bukan `app_md_lookup`.
+Dokumen ini berisi langkah untuk memasukkan pilihan combo Data Aplikasi ke tabel lookup di database development. Nama tabel yang digunakan adalah **`app_md_lookup`** (terpisah dari `app_pmd_lookup` yang dipakai Asesmen PEMDI & Risiko).
 
-Seeder hanya mengisi data lookup; tidak membuat atau mengubah struktur tabel. Pastikan tabel `app_pmd_lookup` sudah tersedia sebelum menjalankannya.
+Seeder hanya mengisi data lookup; tidak membuat atau mengubah struktur tabel. Pastikan tabel `app_md_lookup` sudah tersedia (via `php artisan migrate`) sebelum menjalankannya.
 
 ## Data yang ditambahkan
 
@@ -56,7 +56,7 @@ Pilih database development, lalu jalankan:
 
 ```sql
 SELECT code_lookup, COUNT(*) AS jumlah
-FROM app_pmd_lookup
+FROM app_md_lookup
 WHERE flag_del = 0
   AND code_lookup IN (
     'APP_MODE',

@@ -150,7 +150,9 @@
                         @endphp
                         <label class="block text-xs font-semibold">{{ $lookupField['label'] }}
                             <select name="{{ $field }}" class="mt-1 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs">
-                                <option value="">-- PILIH --</option>
+                                @if ($field !== 'app_siaspbe')
+                                    <option value="">-- PILIH --</option>
+                                @endif
                                 @foreach ($formOptions[$lookupField['options']] as $option)
                                     <option value="{{ $option['id'] }}" @selected($selected === (string) $option['id'])>{{ $option['value'] }}</option>
                                 @endforeach
@@ -170,7 +172,9 @@
                         @endphp
                         <label class="block text-xs font-semibold">{{ $lookupField['label'] }}
                             <select name="{{ $field }}" class="mt-1 block w-full rounded-lg border border-[#cfd9d2] bg-white px-3 py-2 text-xs">
-                                <option value="">-- PILIH --</option>
+                                @if ($field !== 'app_siaspbe')
+                                    <option value="">-- PILIH --</option>
+                                @endif
                                 @foreach ($formOptions[$lookupField['options']] as $option)
                                     <option value="{{ $option['id'] }}" @selected($selected === (string) $option['id'])>{{ $option['value'] }}</option>
                                 @endforeach
@@ -200,7 +204,7 @@
                     <p class="pt-3 text-xs font-semibold">Interface / API</p>
                     @foreach ($formOptions['mod_api'] as $interface)
                         <label class="flex items-center gap-2 text-xs">
-                            <input type="checkbox" name="mod_api[]" value="{{ $interface['id'] }}" @checked(in_array((string) $interface['id'], $selectedInterfaceLookupIds, true))>
+                            <input type="checkbox" name="mod_api[]" value="{{ $interface['id'] }}" data-aplikasi-interface-checkbox @checked(in_array((string) $interface['id'], $selectedInterfaceLookupIds, true))>
                             <span>{{ $interface['value'] }}</span>
                         </label>
                     @endforeach

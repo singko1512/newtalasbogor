@@ -105,12 +105,12 @@ class AplikasiLookupSeeder extends Seeder
 
     public function run(): void
     {
-        if (! Schema::hasTable('app_pmd_lookup')) {
-            throw new RuntimeException('Tabel app_pmd_lookup tidak ditemukan. Seeder lookup tidak dapat dijalankan.');
+        if (! Schema::hasTable('app_md_lookup')) {
+            throw new RuntimeException('Tabel app_md_lookup tidak ditemukan. Seeder lookup tidak dapat dijalankan.');
         }
 
         DB::transaction(function (): void {
-            $nextId = ((int) DB::table('app_pmd_lookup')
+            $nextId = ((int) DB::table('app_md_lookup')
                 ->orderByDesc('id_lookup')
                 ->lockForUpdate()
                 ->value('id_lookup')) + 1;
@@ -118,7 +118,7 @@ class AplikasiLookupSeeder extends Seeder
 
             foreach (self::LOOKUP_GROUPS as $code => $values) {
                 foreach ($values as $index => $value) {
-                    $existing = DB::table('app_pmd_lookup')
+                    $existing = DB::table('app_md_lookup')
                         ->where('code_lookup', $code)
                         ->where('value_lookup', $value)
                         ->first(['id_lookup', 'order_lookup']);
@@ -126,7 +126,7 @@ class AplikasiLookupSeeder extends Seeder
                     if ($existing !== null) {
                         $order = $index + 1;
                         if ((int) $existing->order_lookup !== $order) {
-                            DB::table('app_pmd_lookup')
+                            DB::table('app_md_lookup')
                                 ->where('id_lookup', $existing->id_lookup)
                                 ->update(['order_lookup' => $order]);
                         }
@@ -134,7 +134,7 @@ class AplikasiLookupSeeder extends Seeder
                         continue;
                     }
 
-                    DB::table('app_pmd_lookup')->insert([
+                    DB::table('app_md_lookup')->insert([
                         'id_lookup' => $nextId++,
                         'code_lookup' => $code,
                         'value_lookup' => $value,

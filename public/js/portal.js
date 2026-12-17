@@ -683,12 +683,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const aplikasiInterfaceCheckboxes = Array.from(
         document.querySelectorAll('input[data-aplikasi-interface-checkbox]')
     );
+    const getCheckboxLabelText = (checkbox) => checkbox.nextElementSibling?.textContent?.trim() || '';
     aplikasiInterfaceCheckboxes.forEach((checkbox) => {
         checkbox.addEventListener('change', () => {
             if (!checkbox.checked) {
                 return;
             }
-            if (checkbox.value === 'Tidak Ada Interface') {
+            if (getCheckboxLabelText(checkbox) === 'Tidak Ada Interface') {
                 aplikasiInterfaceCheckboxes.forEach((other) => {
                     if (other !== checkbox) {
                         other.checked = false;
@@ -697,7 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             aplikasiInterfaceCheckboxes.forEach((other) => {
-                if (other.value === 'Tidak Ada Interface') {
+                if (getCheckboxLabelText(other) === 'Tidak Ada Interface') {
                     other.checked = false;
                 }
             });
@@ -708,13 +709,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const aplikasiUserSelect = document.getElementById('aplikasi-form-user');
     const aplikasiStateSelect = document.getElementById('aplikasi-form-state');
     const aplikasiTindakLanjutSelect = document.getElementById('aplikasi-form-tindaklanjut');
-    const setSelectIfHasOption = (selectEl, value) => {
+    const setSelectIfHasOption = (selectEl, labelText) => {
         if (!(selectEl instanceof HTMLSelectElement)) {
             return;
         }
-        const exists = Array.from(selectEl.options).some((opt) => opt.value === value);
-        if (exists) {
-            selectEl.value = value;
+        const matched = Array.from(selectEl.options).find(
+            (opt) => opt.textContent?.trim() === labelText || opt.value === labelText
+        );
+        if (matched) {
+            selectEl.value = matched.value;
         }
     };
 
@@ -733,7 +736,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (aplikasiStateSelect instanceof HTMLSelectElement && aplikasiTindakLanjutSelect instanceof HTMLSelectElement) {
         aplikasiStateSelect.addEventListener('change', () => {
-            if (aplikasiStateSelect.value === 'Aktif' && aplikasiTindakLanjutSelect.value === '') {
+            const selectedStateLabel = aplikasiStateSelect.options[aplikasiStateSelect.selectedIndex]?.textContent?.trim() || '';
+            if (selectedStateLabel === 'Aktif' && aplikasiTindakLanjutSelect.value === '') {
                 setSelectIfHasOption(aplikasiTindakLanjutSelect, 'RUNNING APPLICATION');
             }
         });

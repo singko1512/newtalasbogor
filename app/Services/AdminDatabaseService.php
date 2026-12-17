@@ -649,7 +649,7 @@ class AdminDatabaseService
                 ->all();
         }
 
-        if (! $this->hasTable('app_pmd_lookup')) {
+        if (! $this->hasTable('app_md_lookup')) {
             return $options;
         }
 
@@ -666,12 +666,12 @@ class AdminDatabaseService
             $options[$field] = [];
         }
 
-        if (! $this->hasTable('app_pmd_lookup')) {
+        if (! $this->hasTable('app_md_lookup')) {
             return $options;
         }
 
         $fieldByCode = array_flip(self::APLIKASI_LOOKUP_CODES);
-        $lookupRows = DB::table('app_pmd_lookup')
+        $lookupRows = DB::table('app_md_lookup')
             ->where('flag_del', 0)
             ->whereIn('code_lookup', array_values(self::APLIKASI_LOOKUP_CODES))
             ->orderBy('order_lookup')

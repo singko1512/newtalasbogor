@@ -509,7 +509,7 @@ class AdminDashboardModulesTest extends TestCase
     public function test_staff_can_create_edit_update_and_delete_aplikasi_with_connected_combos(): void
     {
         $this->seedLegacyAdminTables();
-        Schema::create('app_pmd_lookup', function (Blueprint $table): void {
+        Schema::create('app_md_lookup', function (Blueprint $table): void {
             $table->integer('id_lookup')->primary();
             $table->string('code_lookup');
             $table->string('value_lookup');
@@ -519,7 +519,7 @@ class AdminDashboardModulesTest extends TestCase
             $table->tinyInteger('flag_del');
         });
         $this->seed(AplikasiLookupSeeder::class);
-        DB::table('app_pmd_lookup')->insert([
+        DB::table('app_md_lookup')->insert([
             'id_lookup' => 1000,
             'code_lookup' => 'APP_SMARTCITY',
             'value_lookup' => 'Inactive Smartcity',
@@ -528,7 +528,7 @@ class AdminDashboardModulesTest extends TestCase
             'tgl_data' => '2025-01-01 00:00:00',
             'flag_del' => 1,
         ]);
-        $lookupId = static fn (string $code, string $value): int => (int) DB::table('app_pmd_lookup')
+        $lookupId = static fn (string $code, string $value): int => (int) DB::table('app_md_lookup')
             ->where('code_lookup', $code)
             ->where('value_lookup', $value)
             ->where('flag_del', 0)
@@ -721,7 +721,7 @@ class AdminDashboardModulesTest extends TestCase
     public function test_skpd_operator_manages_only_their_instansi_records_and_admin_can_see_new_entries(): void
     {
         $this->seedLegacyAdminTables();
-        Schema::create('app_pmd_lookup', function (Blueprint $table): void {
+        Schema::create('app_md_lookup', function (Blueprint $table): void {
             $table->integer('id_lookup')->primary();
             $table->string('code_lookup');
             $table->string('value_lookup');
