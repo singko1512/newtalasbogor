@@ -632,7 +632,11 @@ class TalasDatabaseService
     private function hasLegacyTable(string $table): bool
     {
         if (! array_key_exists($table, $this->tableExistsCache)) {
-            $this->tableExistsCache[$table] = Schema::hasTable($table);
+            try {
+                $this->tableExistsCache[$table] = Schema::hasTable($table);
+            } catch (\Throwable) {
+                $this->tableExistsCache[$table] = false;
+            }
         }
 
         return $this->tableExistsCache[$table];

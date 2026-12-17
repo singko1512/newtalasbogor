@@ -632,8 +632,9 @@ return [
                 ['kode' => 'lainnya', 'label' => 'Pemkab, Kel. & Lainnya', 'nilai' => '22', 'nada' => 'neutral'],
             ],
             'scoreweb_links' => [
-                ['label' => 'Scoreweb Kecamatan (40)', 'url' => '/dashboardlayanan?xpage=website_kec&cdx=fafaa4fef83c98a87caac05610503698'],
-                ['label' => 'Scoreweb Kelurahan (19)', 'url' => '/dashboardlayanan?xpage=website_kel&cdx=ce45724ccb893d1c73a8ae197d1bce8b'],
+                ['label' => 'Monitor Web Bogor Kab', 'route' => 'monitor-web-bogorkab', 'url' => '/monitor-web-bogorkab'],
+                ['label' => 'Monitor Web Kecamatan', 'route' => 'monitor-web-kecamatan', 'url' => '/monitor-web-kecamatan'],
+                ['label' => 'Monitor Web Kelurahan', 'route' => 'monitor-web-kelurahan', 'url' => '/monitor-web-kelurahan'],
             ],
         ],
         'desaid' => [

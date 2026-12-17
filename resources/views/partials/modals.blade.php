@@ -455,15 +455,6 @@
                     </form>
                 </div>
             </div>
-
-            <div class="mt-4 flex gap-2.5 border-t border-[#d6ded7] pt-3.5 sm:mt-5 sm:pt-4">
-                <i data-lucide="lock" class="mt-0.5 h-4 w-4 shrink-0 text-[#926018]" aria-hidden="true"></i>
-                <p class="text-xs leading-relaxed text-[#3f5249] sm:text-[13px]">
-                    <strong class="font-bold text-[#10231b]">Portal Resmi TALAS BOGOR.</strong>
-                    Anda juga dapat mengakses laman autentikasi produksi di
-                    <a href="{{ $meta['login_url'] }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#1b4332] underline hover:text-[#10231b]">talas.bogorkab.go.id</a>.
-                </p>
-            </div>
         </div>
 
         <div class="flex shrink-0 items-center justify-end border-t border-[#d6ded7] bg-[#f8faf8] px-4 py-3 sm:px-7 sm:py-3.5">

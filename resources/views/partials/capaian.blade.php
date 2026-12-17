@@ -452,22 +452,22 @@
         {{-- Ekosistem Monitoring & Kanal Layanan Terintegrasi --}}
         @php
             $ekosistemCollection = collect($ekosistem ?? []);
-            $loginMod = $ekosistemCollection->firstWhere('kode', 'login');
+            $chikiberMod = $ekosistemCollection->firstWhere('kode', 'chikiber');
             $skmMod = $ekosistemCollection->firstWhere('kode', 'skm');
         @endphp
         <div id="ekosistem" data-scroll-section class="mt-14 border-t border-[#d6ded7] pt-10">
             <div data-scroll-reveal class="border-b border-[#d6ded7] pb-5">
                 <div class="max-w-3xl">
                     <h3 class="font-display text-xl font-bold tracking-[-0.02em] text-[#10231b] sm:text-2xl">
-                        Dashboard SKM dan Portal Login
+                        Dashboard SKM dan Buletin Chikiber
                     </h3>
                     <p class="mt-1.5 text-sm leading-relaxed text-[#3f5249]">
-                        Kanal sistem resmi terintegrasi Diskominfo Kabupaten Bogor untuk akses portal login operator maupun admin serta ringkasan survei kepuasan masyarakat.
+                        Kanal sistem resmi terintegrasi Diskominfo Kabupaten Bogor untuk ringkasan survei kepuasan masyarakat serta buletin infografis keamanan siber (Chikiber).
                     </p>
                 </div>
             </div>
 
-            @if ($loginMod || $skmMod)
+            @if ($chikiberMod || $skmMod)
                 <div data-scroll-stagger class="mt-6 grid gap-5 lg:grid-cols-12">
                     {{-- Panel Telemetri Kepuasan: Dashboard SKM --}}
                     @if ($skmMod)
@@ -497,7 +497,7 @@
                                 }
                             }
                         @endphp
-                        <article class="flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-[#f6f5f0] p-5 sm:p-6 {{ $loginMod ? 'lg:col-span-7' : 'lg:col-span-12' }}">
+                        <article class="flex flex-col justify-between rounded-xl border border-[#d6ded7] bg-[#f6f5f0] p-5 sm:p-6 {{ $chikiberMod ? 'lg:col-span-7' : 'lg:col-span-12' }}">
                             <div>
                                 <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[#d6ded7] pb-3.5">
                                     <div>
@@ -598,25 +598,20 @@
                         </article>
                     @endif
 
-                    {{-- Anchor Gelap: Portal Login & Admin (497 Akun Peran) --}}
-                    @if ($loginMod)
+                    {{-- Anchor Gelap: Buletin Chikiber (12 Edisi Bulanan) --}}
+                    @if ($chikiberMod)
                         @php
-                            $loginMetricNum = '';
-                            $loginMetricUnit = (string) ($loginMod['metrik'] ?? '');
-                            if (preg_match('/^([\d.,]+)\s+(.+)$/', $loginMetricUnit, $lm)) {
-                                $loginMetricNum = $lm[1];
-                                $loginMetricUnit = $lm[2];
+                            $chikiberMetricNum = '';
+                            $chikiberMetricUnit = (string) ($chikiberMod['metrik'] ?? '');
+                            if (preg_match('/^([\d.,]+)\s+(.+)$/', $chikiberMetricUnit, $cm)) {
+                                $chikiberMetricNum = $cm[1];
+                                $chikiberMetricUnit = $cm[2];
                             }
 
-                            $loginRoles = [];
-                            if (preg_match_all('/([A-Za-z][A-Za-z ]+?)\s*\((\d+)\)/', (string) ($loginMod['keterangan'] ?? ''), $lrm, PREG_SET_ORDER)) {
-                                foreach ($lrm as $roleMatch) {
-                                    $roleLabel = trim(preg_replace('/^(?:Akses operator|dan)\s+/i', '', $roleMatch[1]) ?? $roleMatch[1]);
-                                    $loginRoles[] = [
-                                        'nama' => $roleLabel,
-                                        'jumlah' => $roleMatch[2],
-                                    ];
-                                }
+                            $chikiberHref = (string) ($chikiberMod['url'] ?? '/chikiber');
+                            $isExternalChikiber = str_starts_with($chikiberHref, 'http://') || str_starts_with($chikiberHref, 'https://');
+                            if (! $isExternalChikiber) {
+                                $chikiberHref = rtrim(request()->getBaseUrl(), '/').route('chikiber.index', [], false);
                             }
                         @endphp
                         <article class="flex flex-col justify-between rounded-xl border border-[#0b2017] bg-[#10231b] p-5 text-white sm:p-6 {{ $skmMod ? 'lg:col-span-5' : 'lg:col-span-12' }}">
@@ -624,49 +619,38 @@
                                 <div class="flex items-start justify-between gap-4 border-b border-white/12 pb-3.5">
                                     <div>
                                         <div class="flex items-center gap-2 text-xs font-medium text-[#d8e3dc]">
-                                            <i data-lucide="lock" class="h-4 w-4 shrink-0 text-[#f2c66d]" aria-hidden="true"></i>
-                                            <span>Akses &amp; Otorisasi Peran</span>
+                                            <i data-lucide="shield-check" class="h-4 w-4 shrink-0 text-[#f2c66d]" aria-hidden="true"></i>
+                                            <span>Buletin Keamanan Siber</span>
                                         </div>
                                         <h4 class="font-display mt-2 text-lg font-bold tracking-[-0.015em] text-white sm:text-xl">
-                                            {{ $loginMod['label'] }}
+                                            {{ $chikiberMod['label'] }}
                                         </h4>
                                     </div>
-                                    @if (! empty($loginMod['metrik']))
+                                    @if (! empty($chikiberMod['metrik']))
                                         <div class="shrink-0 text-right tabular-nums">
-                                            @if ($loginMetricNum !== '')
-                                                <span class="font-display block text-2xl font-bold leading-none text-[#f2c66d]">{{ $loginMetricNum }}</span>
-                                                <span class="mt-1 block text-xs text-[#d8e3dc]">{{ $loginMetricUnit }}</span>
+                                            @if ($chikiberMetricNum !== '')
+                                                <span class="font-display block text-2xl font-bold leading-none text-[#f2c66d]">{{ $chikiberMetricNum }}</span>
+                                                <span class="mt-1 block text-xs text-[#d8e3dc]">{{ $chikiberMetricUnit }}</span>
                                             @else
-                                                <span class="text-xs font-bold text-[#f2c66d]">{{ $loginMod['metrik'] }}</span>
+                                                <span class="text-xs font-bold text-[#f2c66d]">{{ $chikiberMod['metrik'] }}</span>
                                             @endif
                                         </div>
                                     @endif
                                 </div>
 
-                                @if (count($loginRoles) >= 2)
-                                    <p class="mt-3.5 text-xs leading-relaxed text-[#d8e3dc]">
-                                        Sebaran akun pengelola resmi pada sistem pelaporan dan autentikasi:
-                                    </p>
-                                    <dl class="mt-3 grid grid-cols-2 gap-2.5 text-xs"
-                                        aria-label="{{ $loginMod['keterangan'] }}">
-                                        @foreach ($loginRoles as $roleItem)
-                                            <div class="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
-                                                <dt class="text-[#d8e3dc]">{{ $roleItem['nama'] }}</dt>
-                                                <dd class="font-display mt-0.5 text-base font-bold tabular-nums text-white">{{ $roleItem['jumlah'] }}</dd>
-                                            </div>
-                                        @endforeach
-                                    </dl>
-                                @else
-                                    <p class="mt-3.5 text-xs leading-relaxed text-[#d8e3dc]">
-                                        {{ $loginMod['keterangan'] }}
-                                    </p>
-                                @endif
+                                <p class="mt-4 text-sm leading-relaxed text-[#d8e3dc]">
+                                    {{ $chikiberMod['keterangan'] }}
+                                </p>
                             </div>
 
                             <div class="mt-5 flex flex-wrap items-center gap-2.5 border-t border-white/12 pt-4">
-                                <a href="{{ route('login') }}"
+                                <a href="{{ $chikiberHref }}"
+                                   @if ($isExternalChikiber) target="_blank" rel="noopener noreferrer" @endif
                                    class="talas-transition inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#d49b35] px-4 py-2 text-xs font-bold text-[#0b2017] hover:bg-[#e1aa44] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2c66d]">
-                                    <span>Masuk Portal Operator</span>
+                                    <span>Buka Buletin Chikiber</span>
+                                    @if ($isExternalChikiber)
+                                        <span class="sr-only"> (buka di tab baru)</span>
+                                    @endif
                                 </a>
                             </div>
                         </article>

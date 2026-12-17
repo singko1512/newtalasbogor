@@ -2681,6 +2681,17 @@ function initPortalLoginForm() {
             item.addEventListener('mousedown', (event) => {
                 // Prevent input blur before selection completes
                 event.preventDefault();
+                item.dataset.selectedByMousedown = 'true';
+                selectOption(opt.value);
+            });
+
+            item.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (item.dataset.selectedByMousedown === 'true') {
+                    delete item.dataset.selectedByMousedown;
+                    return;
+                }
                 selectOption(opt.value);
             });
 
@@ -2749,6 +2760,9 @@ function initPortalLoginForm() {
 
     const selectOption = (value) => {
         selectEl.value = value;
+        if (selectEl.value !== value) {
+            syncNativeSelect(currentRole, value);
+        }
         updateTriggerDisplay(currentRole);
         showError('');
         closeCombobox(true);
@@ -2838,6 +2852,10 @@ function initPortalLoginForm() {
             }
         });
     }
+
+    comboboxPanel.addEventListener('click', (event) => {
+        event.stopPropagation();
+    });
 
     document.addEventListener('click', (event) => {
         if (isComboboxOpen && event.target instanceof Node && !comboboxEl.contains(event.target)) {

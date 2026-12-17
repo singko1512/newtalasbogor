@@ -20,10 +20,12 @@ class ScorewebKecamatanTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('Scoreweb Kecamatan (40)');
-        $response->assertSee('Scoreweb Kelurahan (19)');
-        $response->assertSee('/dashboardlayanan?xpage=website_kec&amp;cdx=fafaa4fef83c98a87caac05610503698', false);
-        $response->assertSee('/dashboardlayanan?xpage=website_kel&amp;cdx=ce45724ccb893d1c73a8ae197d1bce8b', false);
+        $response->assertSee('Monitor Web Bogor Kab');
+        $response->assertSee('Monitor Web Kecamatan');
+        $response->assertSee('Monitor Web Kelurahan');
+        $response->assertSee('href="/monitor-web-bogorkab"', false);
+        $response->assertSee('href="/monitor-web-kecamatan"', false);
+        $response->assertSee('href="/monitor-web-kelurahan"', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/dashboardlayanan', false);
         $response->assertDontSee(route('scoreweb.kecamatan'), false);
     }

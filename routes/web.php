@@ -38,6 +38,12 @@ Route::get('/chikiber', [ChikiberController::class, 'index'])->name('chikiber.in
 Route::get('/chikiber/index.php', [ChikiberController::class, 'index'])->name('chikiber.legacy');
 Route::get('/dashboardlayanan', [DashboardLayananController::class, 'index'])->name('dashboardlayanan.index');
 Route::get('/dashboardlayanan/index.php', [DashboardLayananController::class, 'index'])->name('dashboardlayanan.legacy');
+Route::get('/statistik-layanan', [DashboardLayananController::class, 'statistikLayanan'])->name('statistik-layanan');
+Route::get('/asesmen-layanan', [DashboardLayananController::class, 'asesmenLayanan'])->name('asesmen-layanan');
+Route::get('/monitor-web-bogorkab', [DashboardLayananController::class, 'monitorWebBogorkab'])->name('monitor-web-bogorkab');
+Route::get('/monitor-web-kecamatan', [DashboardLayananController::class, 'monitorWebKecamatan'])->name('monitor-web-kecamatan');
+Route::get('/monitor-web-kelurahan', [DashboardLayananController::class, 'monitorWebKelurahan'])->name('monitor-web-kelurahan');
+Route::get('/statistik-desaid', [DashboardLayananController::class, 'statistikDesaid'])->name('statistik-desaid');
 Route::get('/skm', [SkmController::class, 'index'])->name('skm.index');
 Route::get('/scoreweb/kecamatan', [ScorewebController::class, 'kecamatan'])->name('scoreweb.kecamatan');
 Route::get('/login', [PortalAuthController::class, 'showLogin'])->name('login');

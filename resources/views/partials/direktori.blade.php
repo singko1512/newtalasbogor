@@ -124,18 +124,15 @@
                         @if ($tabKey === 'aplikasi')
                             @php
                                 $applicationBaseUrl = rtrim(request()->getBaseUrl(), '/');
-                                $dashboardHref = $applicationBaseUrl.route('dashboardlayanan.index', [], false);
-                                $assesmentHref = $applicationBaseUrl.route('dashboardlayanan.index', [
-                                    'xpage' => 'assesment',
-                                    'cdx' => md5('assesment'),
-                                ], false);
+                                $dashboardHref = $applicationBaseUrl.route('statistik-layanan', [], false);
+                                $assesmentHref = $applicationBaseUrl.route('asesmen-layanan', [], false);
                             @endphp
                             <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3 sm:px-5">
                                 <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
                                     <a href="{{ $dashboardHref }}"
                                        class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
                                         <i data-lucide="server" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                        <span>Sebaran Server &amp; Layanan</span>
+                                        <span>Statistik Layanan</span>
                                     </a>
                                     <a href="{{ $assesmentHref }}"
                                        class="talas-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white">
@@ -167,10 +164,20 @@
                                 </div>
                             </div>
                         @elseif ($tabKey === 'desaid')
+                            @php
+                                $desaStatistikHref = rtrim(request()->getBaseUrl(), '/').route('statistik-desaid', [], false);
+                            @endphp
                             <div class="border-b border-[#dce4de] bg-[#f8faf8] px-4 py-3.5 sm:px-5 sm:py-4">
-                                <div class="min-w-0 space-y-1">
-                                    <p class="text-sm font-bold text-[#10231b]">{{ $tabData['subjudul'] ?? $tabData['judul'] }}</p>
-                                    <p class="text-xs leading-relaxed text-[#3f5249]">Sesuai <strong class="font-semibold text-[#10231b]">Permenkominfo Nomor 5 Tahun 2015</strong> &middot; Riwayat registrasi: {{ $tabData['riwayat_tahunan'] ?? '' }}</p>
+                                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="min-w-0 space-y-1">
+                                        <p class="text-sm font-bold text-[#10231b]">{{ $tabData['subjudul'] ?? $tabData['judul'] }}</p>
+                                        <p class="text-xs leading-relaxed text-[#3f5249]">Sesuai <strong class="font-semibold text-[#10231b]">Permenkominfo Nomor 5 Tahun 2015</strong> &middot; Riwayat registrasi: {{ $tabData['riwayat_tahunan'] ?? '' }}</p>
+                                    </div>
+                                    <a href="{{ $desaStatistikHref }}"
+                                       class="talas-transition inline-flex min-h-[44px] shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#c5d3c9] bg-white px-3.5 py-2 text-xs font-bold text-[#1b4332] shadow-2xs hover:border-[#1b4332] hover:bg-[#1b4332] hover:text-white sm:self-auto">
+                                        <i data-lucide="bar-chart-3" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                        <span>Statistik Desa</span>
+                                    </a>
                                 </div>
                             </div>
                         @endif

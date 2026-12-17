@@ -52,17 +52,20 @@ class LandingPageTest extends TestCase
         $response->assertSee('SOP 10');
         $response->assertSee('Pengaktifan Domain Bogorkab');
         $response->assertSee('Perkembangan Smart City');
-        $response->assertSee('Scoreweb Kecamatan (40)');
-        $response->assertSee('Scoreweb Kelurahan (19)');
-        $response->assertSee('Dashboard SKM dan Portal Login');
+        $response->assertSee('Monitor Web Bogor Kab');
+        $response->assertSee('Monitor Web Kecamatan');
+        $response->assertSee('Monitor Web Kelurahan');
+        $response->assertSee('Statistik Desa');
+        $response->assertSee('Dashboard SKM dan Buletin Chikiber');
         $response->assertDontSee('Dashboard Monitoring, SKM &amp; Keamanan Siber', false);
         $response->assertSee('Dashboard SKM');
         $response->assertSee('href="'.route('skm.index').'"', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/?pgtype=dashboardskp', false);
         $response->assertDontSee('Akses Portal Operator &amp; Lacak Status Tiket', false);
         $response->assertDontSee('href="#lacak-tiket"', false);
-        $response->assertSee('Portal Login &amp; Admin', false);
+        $response->assertDontSee('Portal Login &amp; Admin', false);
         $response->assertSee('Chikiber');
+        $response->assertSee('Buka Buletin Chikiber');
         $response->assertSee('Jalan Tegar Beriman, Cibinong, Kabupaten Bogor');
         $response->assertSee('(021) 8758605');
         $response->assertSee('diskominfo@bogorkab.go.id');
@@ -190,7 +193,7 @@ class LandingPageTest extends TestCase
         $this->assertNotEmpty($servicesPayload['pemulihan-website']['alur']);
     }
 
-    public function test_ecosystem_places_skm_dashboard_card_before_portal_login_card(): void
+    public function test_ecosystem_places_skm_dashboard_card_before_chikiber_card(): void
     {
         $response = $this->get('/');
 
@@ -198,18 +201,20 @@ class LandingPageTest extends TestCase
         $response->assertSeeInOrder([
             'Survei Kepuasan Masyarakat',
             'Buka Dashboard SKM',
-            'Akses &amp; Otorisasi Peran',
-            'href="'.route('login').'"',
-            'Masuk Portal Operator',
+            'Buletin Keamanan Siber',
+            'Chikiber',
+            'href="'.route('chikiber.index', [], false).'"',
+            'Buka Buletin Chikiber',
         ], false);
 
         $html = $response->getContent();
         $this->assertIsString($html);
         $this->assertSame(1, preg_match('/id="ekosistem".*?<\/section>/s', $html, $ekosistemMatches));
+        $this->assertStringNotContainsString('Portal Login &amp; Admin', $ekosistemMatches[0]);
         $this->assertStringNotContainsString('Login Admin Diskominfo', $ekosistemMatches[0]);
     }
 
-    public function test_every_service_card_has_download_pdf_button_pointing_to_local_sop_file(): void
+    public function test_every_service_card_has_tampilkan_sop_button_opening_pdf_preview(): void
     {
         $response = $this->get('/');
 
@@ -218,12 +223,14 @@ class LandingPageTest extends TestCase
         $html = $response->getContent();
         $this->assertIsString($html);
 
-        $this->assertSame(10, substr_count($html, 'data-service-pdf-download'));
-        $this->assertSame(10, substr_count($html, 'Download PDF'));
+        $this->assertSame(10, substr_count($html, 'data-service-pdf-preview'));
+        $this->assertSame(10, substr_count($html, 'Tampilkan SOP'));
+        $this->assertStringNotContainsString('Download PDF', $html);
 
         for ($sopNum = 1; $sopNum <= 10; $sopNum++) {
             $pdfPath = sprintf('/upl/soplayanan/SOP_PA_%02d.pdf', $sopNum);
             $this->assertStringContainsString('href="'.$pdfPath.'"', $html);
+            $this->assertStringContainsString('data-open-pdf-modal="'.$pdfPath.'"', $html);
             $this->assertFileExists(public_path(ltrim($pdfPath, '/')));
         }
     }
@@ -256,11 +263,11 @@ class LandingPageTest extends TestCase
             $html,
         );
         $this->assertStringContainsString(
-            'href="/talasbogor/public/dashboardlayanan"',
+            'href="/talasbogor/public/statistik-layanan"',
             $html,
         );
         $this->assertStringContainsString(
-            'href="/talasbogor/public/dashboardlayanan?xpage=assesment&amp;cdx=3cc5f84b04af9e19e8eeaeb6b1b8321a"',
+            'href="/talasbogor/public/asesmen-layanan"',
             $html,
         );
         $this->assertStringContainsString(
@@ -268,11 +275,19 @@ class LandingPageTest extends TestCase
             $html,
         );
         $this->assertStringContainsString(
-            'href="/talasbogor/public/dashboardlayanan?xpage=website_kec&amp;cdx=fafaa4fef83c98a87caac05610503698"',
+            'href="/talasbogor/public/monitor-web-bogorkab"',
             $html,
         );
         $this->assertStringContainsString(
-            'href="/talasbogor/public/dashboardlayanan?xpage=website_kel&amp;cdx=ce45724ccb893d1c73a8ae197d1bce8b"',
+            'href="/talasbogor/public/monitor-web-kecamatan"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/monitor-web-kelurahan"',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'href="/talasbogor/public/statistik-desaid"',
             $html,
         );
     }
@@ -342,18 +357,11 @@ class LandingPageTest extends TestCase
         $response->assertSee('B-1384/DJAI/AI.01.04/12/2023');
         $response->assertSee('B-1478/DJAI/AI.01.02/11/2024');
 
-        // Scoreweb, Asesmen Layanan, riwayat Desa.id, & tautan folder internal dashboardlayanan/chikiber
-        $response->assertSee('Sebaran Server &amp; Layanan', false);
-        $response->assertSee('href="'.route('dashboardlayanan.index', [], false).'"', false);
+        // Scoreweb, Statistik Layanan, Asesmen Layanan, riwayat Desa.id, & tautan folder internal
+        $response->assertSee('Statistik Layanan');
+        $response->assertSee('href="'.route('statistik-layanan', [], false).'"', false);
         $response->assertSee('Asesmen Layanan');
-        $response->assertSee(
-            'href="'.str_replace(
-                '&',
-                '&amp;',
-                route('dashboardlayanan.index', ['xpage' => 'assesment', 'cdx' => md5('assesment')], false),
-            ).'"',
-            false,
-        );
+        $response->assertSee('href="'.route('asesmen-layanan', [], false).'"', false);
         $response->assertSee('href="'.route('chikiber.index', [], false).'"', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/dashboardlayanan', false);
         $response->assertDontSee('https://talas.bogorkab.go.id/chikiber', false);
@@ -376,13 +384,13 @@ class LandingPageTest extends TestCase
             (int) $webKpis['skpd']['nilai'] + (int) $webKpis['kecamatan']['nilai'] + (int) $webKpis['lainnya']['nilai'],
         );
 
-        // Login Admin Diskominfo (?pgtype=admin) & SKM breakdown
-        $response->assertSee('https://talas.bogorkab.go.id/index.php?pgtype=admin', false);
+        // Footer tanpa Ekosistem Sistem Resmi & SKM/Chikiber breakdown
+        $response->assertDontSee('Ekosistem Sistem Resmi');
         $response->assertSee('Aplikasi Informatika');
         $response->assertSee('Infrastruktur Teknologi');
         $response->assertSee('Persandian');
         $response->assertSee('Positif 9.318 (63,2%)');
-        $response->assertDontSee('12 Edisi Bulanan');
+        $response->assertSeeInOrder(['12', 'Edisi Bulanan']);
 
         $html = $response->getContent();
         $this->assertIsString($html);
@@ -485,7 +493,7 @@ class LandingPageTest extends TestCase
         preg_match_all('/data-lucide="([a-z0-9-]+)"/i', $html, $matches);
         $usedIcons = array_values(array_unique($matches[1]));
         $this->assertContains('server', $usedIcons);
-        $this->assertContains('lock', $usedIcons);
+        $this->assertContains('shield-check', $usedIcons);
 
         $appJs = file_get_contents(resource_path('js/app.js'));
         $this->assertIsString($appJs);

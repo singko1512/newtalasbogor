@@ -88,6 +88,24 @@ class IntegratedModulesTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('DASHBOARD LAYANAN');
         $response->assertSee('WEBSITE RESMI PEMERINTAH');
+
+        $statistik = $this->get(route('statistik-layanan'));
+        $statistik->assertStatus(404);
+
+        $asesmen = $this->get(route('asesmen-layanan'));
+        $asesmen->assertStatus(404);
+
+        $monitorBogorkab = $this->get(route('monitor-web-bogorkab'));
+        $monitorBogorkab->assertStatus(404);
+
+        $monitorKecamatan = $this->get(route('monitor-web-kecamatan'));
+        $monitorKecamatan->assertStatus(404);
+
+        $monitorKelurahan = $this->get(route('monitor-web-kelurahan'));
+        $monitorKelurahan->assertStatus(404);
+
+        $statistikDesaid = $this->get(route('statistik-desaid'));
+        $statistikDesaid->assertStatus(404);
     }
 
     public function test_skm_page_renders_iframe_embedding_official_dashboard(): void

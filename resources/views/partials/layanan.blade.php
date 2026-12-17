@@ -138,11 +138,14 @@
                                             </div>
                                             @if ($sopPdfUrl !== '')
                                                 <a href="{{ $sopPdfUrl }}"
-                                                   download
-                                                   data-service-pdf-download
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   data-open-pdf-modal="{{ $sopPdfUrl }}"
+                                                   data-pdf-title="{{ $item['kode_sop'] }} - {{ $item['nama'] }}"
+                                                   data-service-pdf-preview
                                                    class="talas-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#cfd9d2] bg-white px-4 py-2 text-xs font-bold whitespace-nowrap text-[#784f14] hover:border-[#784f14] active:scale-[0.98]">
-                                                    <i data-lucide="download" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                                    <span>Download PDF</span>
+                                                    <i data-lucide="file-text" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                                    <span>Tampilkan SOP</span>
                                                     <span class="sr-only"> {{ $item['kode_sop'] }}</span>
                                                 </a>
                                             @endif
@@ -228,11 +231,14 @@
                                             </button>
                                             @if ($sopPdfUrl !== '')
                                                 <a href="{{ $sopPdfUrl }}"
-                                                   download
-                                                   data-service-pdf-download
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   data-open-pdf-modal="{{ $sopPdfUrl }}"
+                                                   data-pdf-title="{{ $item['kode_sop'] }} - {{ $item['nama'] }}"
+                                                   data-service-pdf-preview
                                                    class="talas-transition -mt-2 inline-flex min-h-[44px] items-center gap-1.5 px-1.5 text-xs font-bold whitespace-nowrap text-[#784f14] hover:text-[#10231b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1b4332]">
-                                                    <i data-lucide="download" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                                                    <span>Download PDF</span>
+                                                    <i data-lucide="file-text" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                                                    <span>Tampilkan SOP</span>
                                                     <span class="sr-only"> {{ $item['kode_sop'] }}</span>
                                                 </a>
                                             @endif

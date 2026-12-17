@@ -15,18 +15,9 @@ class DashboardLayananController extends Controller
      */
     public function index(Request $request, DashboardLayananService $service): View
     {
-        $rawDetail = $request->query('dtlayanan');
-        $detailName = is_string($rawDetail) ? trim($rawDetail) : '';
-
-        if ($detailName !== '') {
-            $detailData = $service->getAssesmentDetail($detailName);
-
-            return view('dashboardlayanan.index', [
-                'mode' => 'detail',
-                'activePage' => 'assesment',
-                'pageTitle' => 'DATA ASSESMENT LAYANAN',
-                'detailData' => $detailData,
-            ]);
+        $detailView = $this->resolveAssesmentDetailView($request, $service);
+        if ($detailView !== null) {
+            return $detailView;
         }
 
         $rawPage = $request->query('xpage');
@@ -59,12 +50,7 @@ class DashboardLayananController extends Controller
                 'territoryTableTitle' => 'DATA KEAKTIFAN WEBSITE KELURAHAN',
                 'territoryData' => $service->getWebsiteTerritoryData('KELURAHAN'),
             ]),
-            'assesment' => view('dashboardlayanan.index', [
-                'mode' => 'assesment',
-                'activePage' => $activePage,
-                'pageTitle' => 'ASSESMENT LAYANAN PEMDI',
-                'assesmentData' => $service->getAssesmentOverviewData(),
-            ]),
+            'assesment' => $this->renderAssesmentOverview($service),
             default => view('dashboardlayanan.index', [
                 'mode' => 'dashboard',
                 'activePage' => 'dashboard',
@@ -72,5 +58,80 @@ class DashboardLayananController extends Controller
                 'overviewData' => $service->getOverviewData(),
             ]),
         };
+    }
+
+    /**
+     * Tampilkan halaman Statistik Layanan Pemkab Bogor (/statistik-layanan).
+     */
+    public function statistikLayanan(): never
+    {
+        abort(404);
+    }
+
+    /**
+     * Tampilkan halaman Asesmen Layanan Pemkab Bogor (/asesmen-layanan).
+     */
+    public function asesmenLayanan(): never
+    {
+        abort(404);
+    }
+
+    /**
+     * Tampilkan halaman Monitor Web Bogor Kab (/monitor-web-bogorkab).
+     */
+    public function monitorWebBogorkab(): never
+    {
+        abort(404);
+    }
+
+    /**
+     * Tampilkan halaman Monitor Web Kecamatan (/monitor-web-kecamatan).
+     */
+    public function monitorWebKecamatan(): never
+    {
+        abort(404);
+    }
+
+    /**
+     * Tampilkan halaman Monitor Web Kelurahan (/monitor-web-kelurahan).
+     */
+    public function monitorWebKelurahan(): never
+    {
+        abort(404);
+    }
+
+    /**
+     * Tampilkan halaman Statistik Desa.id (/statistik-desaid).
+     */
+    public function statistikDesaid(): never
+    {
+        abort(404);
+    }
+
+    private function resolveAssesmentDetailView(Request $request, DashboardLayananService $service): ?View
+    {
+        $rawDetail = $request->query('dtlayanan');
+        $detailName = is_string($rawDetail) ? trim($rawDetail) : '';
+
+        if ($detailName === '') {
+            return null;
+        }
+
+        return view('dashboardlayanan.index', [
+            'mode' => 'detail',
+            'activePage' => 'assesment',
+            'pageTitle' => 'DATA ASSESMENT LAYANAN',
+            'detailData' => $service->getAssesmentDetail($detailName),
+        ]);
+    }
+
+    private function renderAssesmentOverview(DashboardLayananService $service): View
+    {
+        return view('dashboardlayanan.index', [
+            'mode' => 'assesment',
+            'activePage' => 'assesment',
+            'pageTitle' => 'ASSESMENT LAYANAN PEMDI',
+            'assesmentData' => $service->getAssesmentOverviewData(),
+        ]);
     }
 }
